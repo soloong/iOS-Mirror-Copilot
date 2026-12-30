@@ -1,10 +1,19 @@
 name: iPhone regression
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
 permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -17,7 +26,9 @@ jobs:
             tail -15 "$RUNNER_TEMP/iphone.log" | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
-          cat build/iphone.json >> "$GITHUB_STEP_SUMMARY"
+          echo '### iPhone Simulator results' >> "$GITHUB_STEP_SUMMARY"
+          echo '    ' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' build/iphone.json >> "$GITHUB_STEP_SUMMARY"
       - name: Test fallback, simulated integration and deployment options
         run: |
           python3 Tests/smoke.py

@@ -2,6 +2,14 @@
 # One disposable simulator. Never boot or erase an existing device.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Prefer the latest installed Xcode 26 on the macOS 15 image without a global switch.
+if [[ "${GITHUB_ACTIONS:-}" == true && "$(sw_vers -productVersion)" == 15.* ]]; then
+  for x in /Applications/Xcode_26*.app; do
+    if [[ -x "$x/Contents/Developer/usr/bin/xcodebuild" ]]; then
+      export DEVELOPER_DIR="$x/Contents/Developer"
+    fi
+  done
+fi
 if ! xcrun --find simctl >/dev/null 2>&1; then
   for x in /Applications/Xcode*.app; do
     if [[ -x "$x/Contents/Developer/usr/bin/xcodebuild" ]]; then
@@ -36,19 +44,22 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 xcrun simctl list runtimes -j >"$work/runtimes.json"
-runtime=$(python3 - "$work/runtimes.json" <<'PY'
+selection=$(python3 - "$work/runtimes.json" <<'PY'
 import json,sys
 available=[r for r in json.load(open(sys.argv[1]))['runtimes']
            if r['isAvailable'] and '.iOS-' in r['identifier'] and int(r['version'].split('.')[0])>=16]
 if not available:
     sys.exit("Install an iOS simulator runtime with xcodebuild -downloadPlatform iOS")
 r=max(available,key=lambda x:tuple(map(int,x['version'].split('.'))))
-print(r['identifier'])
+models=[m for m in r.get('supportedDeviceTypes',[]) if m['name'].startswith('iPhone')]
+model=next((m for m in models if m['name']=='iPhone 14'),models[0] if models else None)
+print(r['identifier'],model['identifier'] if model else 'com.apple.CoreSimulator.SimDeviceType.iPhone-14')
 PY
 )
+read -r runtime model <<<"$selection"
 bash build.sh >build/desktop.log 2>&1 || { tail -40 build/desktop.log; exit 1; }
-echo "Creating an iPhone on $runtime"
-udid=$(xcrun simctl create "Mirror CI $$" com.apple.CoreSimulator.SimDeviceType.iPhone-14 "$runtime")
+echo "Creating $model on $runtime"
+udid=$(xcrun simctl create "Mirror CI $$" "$model" "$runtime")
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b >build/boot.log
 app="$work/MirrorFixture.app"
