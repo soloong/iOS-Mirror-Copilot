@@ -1,0 +1,25 @@
+name: iPhone regression
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Boot iPhone and test screen, OCR, permissions and replay
+        run: |
+          set -eo pipefail
+          bash Tests/iphone.sh 2>&1 | tee "$RUNNER_TEMP/iphone.log" || {
+            tail -15 "$RUNNER_TEMP/iphone.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+          cat build/iphone.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Test fallback, simulated integration and deployment options
+        run: |
+          python3 Tests/smoke.py
+          python3 Tests/integration.py
+          "build/Mirror Copilot for iOS.app/Contents/Resources/python/bin/python3" -B Tests/prepare.py
