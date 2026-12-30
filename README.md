@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md) · [Android companion](https://github
 
 A macOS desktop app, CLI and local MCP server for testing iPhone and iPad apps. Share a single WebDriverAgent (WDA) stream between the desktop and your agent. Inspect visible text, check accessibility elements, record gestures and replay a reviewed test plan.
 
-**0.2.0 developer preview** — The desktop UI is currently in Simplified Chinese. The macOS build, local OCR and simulated device integration have been exercised. Signing, USB streaming, gestures and Instruments still need physical-device validation.
+**0.2.0 developer preview** — The desktop UI is currently in Simplified Chinese.
 
 ![Desktop preview of the connection guide](docs/desktop.png)
 
