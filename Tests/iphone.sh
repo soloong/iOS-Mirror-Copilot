@@ -57,11 +57,32 @@ print(r['identifier'],model['identifier'] if model else 'com.apple.CoreSimulator
 PY
 )
 read -r runtime model <<<"$selection"
+echo "Building desktop app"
 bash build.sh >build/desktop.log 2>&1 || { tail -40 build/desktop.log; exit 1; }
 echo "Creating $model on $runtime"
 udid=$(xcrun simctl create "Mirror CI $$" "$model" "$runtime")
+echo "Booting temporary simulator"
 xcrun simctl boot "$udid"
-xcrun simctl bootstatus "$udid" -b >build/boot.log
+python3 - "$udid" <<'PY'
+from subprocess import Popen, TimeoutExpired
+from pathlib import Path
+import sys
+log=Path("build/boot.log")
+with log.open("w") as out:
+    process=Popen(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],stdout=out,stderr=out)
+    for _ in range(20):
+        try:
+            code=process.wait(timeout=30)
+            if code:
+                raise SystemExit(log.read_text()[-600:])
+            break
+        except TimeoutExpired:
+            print(log.read_text()[-240:] or "Waiting for SpringBoard",flush=True)
+    else:
+        process.terminate()
+        raise SystemExit("Simulator did not finish booting in ten minutes")
+PY
+echo "Compiling and installing the UIKit fixture"
 app="$work/MirrorFixture.app"
 mkdir "$app"
 cp Tests/iPhone/Info.plist "$app/"
@@ -71,6 +92,7 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios16.0-simulator" 
 codesign --force --sign - "$app"
 xcrun simctl install "$udid" "$app"
 tar -xzf build/wda.tgz -C "$work"
+echo "Building WDA and waiting for its status endpoint"
 xcodebuild -project "$work/package/WebDriverAgent.xcodeproj" -scheme WebDriverAgentRunner \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$work/DerivedData" \
   USE_IP=127.0.0.1 USE_PORT=8100 MJPEG_SERVER_PORT=9100 \
