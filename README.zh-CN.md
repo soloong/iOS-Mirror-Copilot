@@ -2,13 +2,17 @@
 
 [![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
 
-[English](README.md) · 简体中文 · [Android 版](https://github.com/soloong/Android-Mirror-Copilot)
+[English](README.md) · 简体中文 · [Android 版](https://github.com/soloong/Android-Mirror-Copilot) · [Glama](https://glama.ai/mcp/servers/soloong/iOS-Mirror-Copilot) · [MCP Registry](https://registry.modelcontextprotocol.io/?q=ios-mirror-copilot)
 
 在 Mac 上查看 iPhone、iPad 画面，用 OCR 和控件树检查页面，让 AI Agent 通过 MCP 或 CLI 复用同一条投屏连接。可录制桌面操作、生成用例、添加断言、回放并对比验证耗时。
 
 **0.2.0 开发预览版** · 原生 macOS 中文界面，支持本地中英文 OCR。
 
 [首次连接](#构建与首次连接) · [接入 Agent](#接入-agent) · [模拟器回归](#iphone-模拟器回归)
+
+![读取画面、授权点击、验证并回放](docs/agent-replay.gif)
+
+**模拟器测试动画示意** · [查看 GitHub Actions 原始结果](https://github.com/soloong/iOS-Mirror-Copilot/actions/runs/52884902814)。在 iPhone 14 模拟器上，Lite 拒绝点击，授权后的 Full 将 Ready 切换为 Passed。回放一次后恢复 Ready。图中耗时来自这一次运行。
 
 ![首次连接界面预览](docs/desktop.png)
 

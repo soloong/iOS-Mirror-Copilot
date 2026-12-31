@@ -2,7 +2,7 @@
 
 [![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
 
-English · [简体中文](README.zh-CN.md) · [Android companion](https://github.com/soloong/Android-Mirror-Copilot)
+English · [简体中文](README.zh-CN.md) · [Android companion](https://github.com/soloong/Android-Mirror-Copilot) · [Glama](https://glama.ai/mcp/servers/soloong/iOS-Mirror-Copilot) · [MCP Registry](https://registry.modelcontextprotocol.io/?q=ios-mirror-copilot)
 
 **Test iPhone and iPad apps from a Mac, a terminal or an AI agent.** Mirror Copilot gives MCP clients and the desktop app a shared view of the same device. Ask an agent to read a screen, locate a button and check what changed after a tap.
 
@@ -16,6 +16,10 @@ English · [简体中文](README.zh-CN.md) · [Android companion](https://github
 | Operate a test app | Enable Automation on the desktop to allow taps, swipes and text input through Full |
 | Repeat a bug | Capture desktop gestures, review the JSON plan and add expected results before replay |
 | Investigate delays | Compare verification times and inspect WDA requests, frame arrivals and local reports |
+
+![Read the screen, authorize a tap, verify the new label and replay](docs/agent-replay.gif)
+
+**Illustrated simulator run** · [View the GitHub Actions results](https://github.com/soloong/iOS-Mirror-Copilot/actions/runs/52884902814). On the iPhone 14 simulator, Lite refused input. With desktop approval, Full changed Ready to Passed. One replay restored Ready. Timings come from this single run.
 
 ![Desktop preview of the connection guide](docs/desktop.png)
 
