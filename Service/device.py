@@ -75,6 +75,9 @@ class Driver:
         # Never retry a POST after a timeout, especially a gesture.
         if path == "/session":
             link.timeout = 35
+        elif body is not None and path.startswith("/session/"):
+            # XCTest can wait for UI idleness both before and after a gesture.
+            link.timeout = 25
         try:
             link.request(
                 method or ("GET" if body is None else "POST"),
@@ -94,6 +97,8 @@ class Driver:
             if path == "/session":
                 self.session = result.get("sessionId") or value.get("sessionId")
             return value
+        except TimeoutError as exc:
+            raise TimeoutError(f"WDA {path.split('/')[-1]} timed out after {link.timeout}s") from exc
         finally:
             link.close()
 

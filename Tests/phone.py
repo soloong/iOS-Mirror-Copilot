@@ -99,11 +99,12 @@ def run():
     )
     step["expect"] = dict(conditions=[{"ui": "Ready", "exact": True}], timeout_ms=10000)
     rid = mcp("regression_start", dict(plan=plan, rounds=1, confirm=True))["run_id"]
-    for _ in range(50):
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
         report = cli("profile-report", rid)
         if report["state"] != "running":
             break
-        time.sleep(0.2)
+        time.sleep(0.5)
     print("Replay", report)
     check(report.get("verdict") == "passed" and report["sent"] == 1, "Replay restored Ready")
     desktop("revoke")
