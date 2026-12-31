@@ -1,5 +1,6 @@
 """Bounded frame storage. Sampling timestamps use only the Mac monotonic clock."""
 
+import http.client
 import json
 import os
 import statistics
@@ -19,22 +20,37 @@ class Stream:
         self.closed = False
         self.source = "MJPEG"
         self.error = ""
+        self.stream_error = ""
         self.ocr_lock = threading.Lock()
         self.cache = None
         self.started = monotonic()
 
     def run(self):
         try:
-            try:
-                for image in self.driver.frames():
+            # WDA can accept HTTP before its video listener is ready.
+            for attempt in range(3):
+                if self.closed:
+                    return
+                try:
+                    for image in self.driver.frames():
+                        if self.closed:
+                            return
+                        self.source = "MJPEG"
+                        self.stream_error = ""
+                        self.publish(image)
+                except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
+                    self.stream_error = f"{type(exc).__name__}: {exc}"
+                if self.closed:
+                    return
+                self.source = "screenshot"
+                for _ in range(4):
                     if self.closed:
                         return
-                    self.publish(image)
-            except (OSError, ValueError, EOFError):
-                self.source = "screenshot"
-                while not self.closed:
                     self.publish(self.driver.screenshot())
                     sleep(0.25)
+            while not self.closed:
+                self.publish(self.driver.screenshot())
+                sleep(0.25)
         except Exception as exc:
             self.error = str(exc)
             self.closed = True
@@ -56,6 +72,7 @@ class Stream:
         return dict(
             frames=self.count,
             source=self.source,
+            stream_error=self.stream_error,
             error=self.error,
             age_ms=round(1000 * (monotonic() - times[-1])) if times else None,
             fps=round(1000 / statistics.mean(gaps), 2) if gaps else None,

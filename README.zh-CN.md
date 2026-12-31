@@ -1,10 +1,14 @@
 # Mirror Copilot for iOS
 
+[![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
+
 [English](README.md) · 简体中文 · [Android 版](https://github.com/soloong/Android-Mirror-Copilot)
 
 在 Mac 上查看 iPhone、iPad 画面，用 OCR 和控件树检查页面，让 AI Agent 通过 MCP 或 CLI 复用同一条投屏连接。可录制桌面操作、生成用例、添加断言、回放并对比验证耗时。
 
-**0.2.0 开发预览版** · 桌面界面使用简体中文。
+**0.2.0 开发预览版** · 原生 macOS 中文界面，支持本地中英文 OCR。
+
+[首次连接](#构建与首次连接) · [接入 Agent](#接入-agent) · [模拟器回归](#iphone-模拟器回归)
 
 ![首次连接界面预览](docs/desktop.png)
 
@@ -27,6 +31,8 @@ open "build/Mirror Copilot for iOS.app"
 - **排查问题** 时，查看本机的 `~/Library/Application Support/iOSMirrorCopilot/setup.log`。分享日志前请移除设备和账号信息。
 
 ## 接入 Agent
+
+**只读扩展** — 先运行桌面应用，在支持 MCPB 和 Node.js 18+ 的客户端中导入 [Releases](https://github.com/soloong/iOS-Mirror-Copilot/releases) 里的 Lite 扩展。它连接本机应用，不能发送手势。也可以执行 `python3 -B mcpb/build.py`，从 `build/` 目录导入生成的 `.mcpb` 文件。
 
 点击「接入 MCP」复制当前应用的配置。以 Codex 为例，按实际安装位置填写绝对路径。
 
@@ -72,6 +78,14 @@ build/ios-copilot regression-compare first.json second.json
 ```
 
 对比要求用例、设备标识和轮数一致。验证耗时中位数同时增加超过 100 毫秒和 20% 时提示退化。该指标包含收帧、前台检查和识别耗时。版本标签需自行记录，localhost 模式请避免在两次测试间更换设备。
+
+## iPhone 模拟器回归
+
+在装有完整 Xcode 的 Mac 上运行 `bash Tests/iphone.sh`。如果没有 iOS 运行时，可在 Xcode 设置的 Components 中安装，或运行 `xcodebuild -downloadPlatform iOS`。确保 8100 和 9100 端口空闲。可用 `DEVELOPER_DIR` 指定 Xcode 路径。
+
+测试脚本会新建临时 iPhone，启动 WDA 和[项目自带的 UIKit 测试应用](Tests/iPhone/main.m)，验证投屏、OCR、控件树及权限隔离。应用初始显示 **Ready**，通过 Full MCP 点击后显示 **Passed**，回放录制的手势后应恢复 **Ready**。撤权后再次点击应被拒绝。
+
+结束时只清理本轮临时设备。成功后可查看 `build/iphone.json`。[GitHub Actions](.github/workflows/iphone.yml) 在分支推送、拉取请求和手动触发时执行同一套测试。USB 传输、真机签名和硬件时延需要单独评估。
 
 ## 性能与隐私
 

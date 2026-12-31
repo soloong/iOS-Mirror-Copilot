@@ -112,4 +112,7 @@ for i in {1..180}; do
   sleep 2
 done
 xcrun simctl launch "$udid" io.github.soloong.mirrorfixture
-python3 -u Tests/phone.py "$udid" "$runtime"
+python3 -u Tests/phone.py "$udid" "$runtime" || {
+  grep -Ei 'broadcaster|mjpeg|screenshot.*fail|port.*error' build/wda.log | tail -5 | cut -c1-200 || true
+  exit 1
+}

@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - run: python3 -B mcpb/build.py && python3 Tests/lite.py
   iphone:
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -31,7 +31,7 @@ jobs:
         run: |
           set -eo pipefail
           bash Tests/iphone.sh 2>&1 | tee "$RUNNER_TEMP/iphone.log" || {
-            tail -15 "$RUNNER_TEMP/iphone.log" | while IFS= read -r line; do echo "::error::$line"; done
+            tail -9 "$RUNNER_TEMP/iphone.log" | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
           echo '### iPhone Simulator results' >> "$GITHUB_STEP_SUMMARY"

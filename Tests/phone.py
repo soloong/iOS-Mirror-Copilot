@@ -63,13 +63,14 @@ def mcp(name, args, lite=False):
 
 def run():
     desktop("connect", serial="localhost")
-    for _ in range(50):
+    for _ in range(125):
         frame = desktop("frame")
-        if frame["connected"] and frame["seq"] >= 2:
+        if frame["connected"] and frame["seq"] >= 2 and frame["health"]["source"] == "MJPEG":
             break
         time.sleep(0.2)
     check(frame["connected"], f"Fresh screen on {runtime}")
-    check(frame["health"]["source"] == "MJPEG", "WDA MJPEG stream")
+    print("Stream", frame["health"])
+    video = frame["health"]["source"] == "MJPEG"
     cli("tap", "1", "1", denied=True)
     desktop("enable")
     # Runner startup and session creation can change the active app.
@@ -110,6 +111,7 @@ def run():
     result = dict(runtime=runtime, health=cli("stream-health"), report=report, ocr=lines)
     Path("build/iphone.json").write_text(json.dumps(result, indent=2))
     desktop("disconnect")
+    check(video, "WDA MJPEG stream " + str(frame["health"]))
 
 
 with tempfile.TemporaryDirectory(dir="/tmp") as home:

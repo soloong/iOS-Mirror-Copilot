@@ -1,10 +1,21 @@
 # Mirror Copilot for iOS
 
+[![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
+
 English · [简体中文](README.zh-CN.md) · [Android companion](https://github.com/soloong/Android-Mirror-Copilot)
 
-A macOS desktop app, CLI and local MCP server for testing iPhone and iPad apps. Share a single WebDriverAgent (WDA) stream between the desktop and your agent. Inspect visible text, check accessibility elements, record gestures and replay a reviewed test plan.
+**Test iPhone and iPad apps from a Mac, a terminal or an AI agent.** Mirror Copilot gives MCP clients and the desktop app a shared view of the same device. Ask an agent to read a screen, locate a button and check what changed after a tap.
 
-**0.2.0 developer preview** — The desktop UI is currently in Simplified Chinese.
+[Connect a device](#connect-a-device) · [Set up MCP](#connect-an-ai-agent) · [Run the simulator test](#iphone-simulator) · [CLI examples](#cli)
+
+**0.2.0 developer preview** · Native macOS interface in Simplified Chinese. Local Vision OCR supports English and Simplified Chinese.
+
+| What you need | How to do it |
+| --- | --- |
+| Read the screen | Use the 15-tool Lite profile for screenshots, OCR and accessibility checks |
+| Operate a test app | Enable Automation on the desktop to allow taps, swipes and text input through Full |
+| Repeat a bug | Capture desktop gestures, review the JSON plan and add expected results before replay |
+| Investigate delays | Compare verification times and inspect WDA requests, frame arrivals and local reports |
 
 ![Desktop preview of the connection guide](docs/desktop.png)
 
@@ -29,6 +40,8 @@ The local build is ad hoc signed for the Mac that builds it. You can copy the ap
 4. If setup fails, inspect `~/Library/Application Support/iOSMirrorCopilot/setup.log` locally. Remove device or account details before sharing logs. Existing USB WDA needs ports 8100 and 9100 on the device. The desktop falls back to individual frames when MJPEG is unavailable.
 
 ## Connect an AI agent
+
+**Read-only extension** — With the desktop app running, import the Lite `.mcpb` from [Releases](https://github.com/soloong/iOS-Mirror-Copilot/releases) into a compatible client with Node.js 18+. This package connects to the local app and cannot send gestures. For a source build, run `python3 -B mcpb/build.py` and import the file from `build/`.
 
 Click **接入 MCP** and copy the generated JSON into a compatible client. For Codex or another TOML client, use the absolute executable path for your installation.
 
@@ -100,6 +113,21 @@ Use the actual run ID. Export the latest report before starting another run. Eac
 The CLI and MCP use a per-user Unix socket. Other processes running as the same macOS user can access this socket and share current permissions. Only connect trusted clients. Requests from AI clients may forward returned screen contents or text to their configured provider. Use trusted devices, accounts and dedicated test data. Do not use a network-exposed WDA. Disconnect when finished.
 
 This project shares Android's command naming and common gesture and assertion shapes. Android-only ADB, APK, shell and Perfetto tools are intentionally absent. Run `tools` to see supported parameters. Legacy `ocr FILE` and `capture` work directly on a local file and the loopback WDA respectively.
+
+## iPhone Simulator
+
+Run `bash Tests/iphone.sh` on a Mac with full Xcode and an installed iOS simulator runtime. If needed, install the runtime in Xcode Settings → Components or run `xcodebuild -downloadPlatform iOS`. Set `DEVELOPER_DIR` for a nonstandard Xcode location. Keep ports 8100 and 9100 free.
+
+The script creates a disposable iPhone and builds a small UIKit app from [source](Tests/iPhone/main.m). It runs WebDriverAgent in the simulator, checks the live MJPEG stream and OCR, verifies that restricted inputs are refused and runs the following test.
+
+| Step | Expected result |
+| --- | --- |
+| Read accessibility elements | The test app shows **Ready** |
+| Capture a Full MCP tap on the center button | **Passed** appears |
+| Replay the reviewed gesture with a UI assertion | The label returns to **Ready** |
+| Revoke Automation | The CLI refuses further taps |
+
+The script removes only its temporary iPhone. Inspect `build/iphone.json` after a successful run. The [Actions workflow](.github/workflows/iphone.yml) uses this same script for pushes to branches, pull requests and manual runs. Simulator checks cover software behavior. USB transport, physical device signing and hardware timing are separate.
 
 ## Tests
 
