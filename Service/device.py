@@ -60,6 +60,7 @@ class Connection(http.client.HTTPConnection):
         if self.usb is None:
             return super().connect()
         self.sock, _ = mux("Connect", DeviceID=self.usb, PortNumber=socket.htons(self.port))
+        self.sock.settimeout(self.timeout)
 
 
 class Driver:
@@ -70,6 +71,10 @@ class Driver:
 
     def request(self, path, body=None, method=None):
         link = Connection(self.usb)
+        # XCTest may initialize accessibility and the keyboard on the first session.
+        # Never retry a POST after a timeout, especially a gesture.
+        if path == "/session":
+            link.timeout = 35
         try:
             link.request(
                 method or ("GET" if body is None else "POST"),

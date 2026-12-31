@@ -104,6 +104,10 @@ class Service:
                 raise RuntimeError("请先连接设备")
             stream.current()
             stream.driver.enable()
+            # Session startup may briefly pause video. Still require a fresh frame.
+            deadline = monotonic() + 5
+            while not stream.closed and not self.status()["connected"] and monotonic() < deadline:
+                sleep(0.1)
             stream.current()
             self.expiry = monotonic() + 900
         elif action == "archive":
