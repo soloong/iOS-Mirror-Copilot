@@ -60,6 +60,7 @@ class Service:
         self.simulator = None
         self.approved = None
         self.video = None
+        self.finished_video = None
         self.lease = None
         self.video_lock = threading.Lock()
         self.stream = None
@@ -622,7 +623,7 @@ def monitor():
     while True:
         video = service.video
         if video and monotonic() >= video[2]:
-            simulator.stop_video(service)
+            simulator.stop_video(service, expired=video)
         if service.expiry and (not service.status()["connected"] or monotonic() >= service.expiry):
             service.revoke()
         sleep(0.2)

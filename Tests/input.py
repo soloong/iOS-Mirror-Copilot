@@ -3,9 +3,11 @@
 import sys
 from pathlib import Path
 from unittest import TestCase, main
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Service"))
+from service import Service
+from simulator import stop_video
 from device import Driver
 from observe import Stream
 
@@ -18,6 +20,23 @@ class InputTests(TestCase):
         self.size = dict(width=390, height=844)
         self.point = dict(width=1170, height=2532, x=1169, y=1)
         self.driver.request = Mock(return_value=self.size)
+
+    @patch("simulator.finalize_video", return_value=dict(stopped=True, bytes=2048))
+    def test_video_timeout(self, finalize):
+        service = Service()
+        service.archive = True
+        service.video = (Mock(), Path("test.mp4"), 10)
+        stop_video(service, expired=service.video)
+        self.assertEqual(stop_video(service)["bytes"], 2048)
+        self.assertEqual(stop_video(service), dict(stopped=False))
+        finalize.assert_called_once()
+        previous = (Mock(), Path("previous.mp4"), 12)
+        service.video = (Mock(), Path("new.mp4"), 14)
+        stop_video(service, expired=previous)
+        self.assertIsNotNone(service.video)
+        stop_video(service, expired=service.video)
+        service.revoke()
+        self.assertEqual(stop_video(service), dict(stopped=False))
 
     def test_unidentified_wda_keeps_classic_route(self):
         self.driver.session = None

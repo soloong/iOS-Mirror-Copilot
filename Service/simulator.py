@@ -113,6 +113,7 @@ def perform(service, stream, name, args, guard, root):
                 proc.terminate()
                 proc.communicate()
                 raise
+            service.finished_video = None
             service.video = (proc, file, monotonic() + args.get("seconds", 15))
         try:
             wait_for_recording(proc, guard)
@@ -224,13 +225,24 @@ def wait_for_recording(proc, guard):
     raise RuntimeError("No first video frame: " + output.decode(errors="replace")[-300:])
 
 
-def stop_video(service):
+def stop_video(service, expired=None):
+    # Finalize once. A timer for an older recording must never stop a newer one.
     with service.video_lock:
         video = service.video
+        if expired is not None and expired is not video:
+            return dict(stopped=False)
+        if not video:
+            result = service.finished_video
+            service.finished_video = None
+            return result or dict(stopped=False)
         service.video = None
-    if not video:
-        return dict(stopped=False)
-    proc, file, _ = video
+        result = finalize_video(*video[:2])
+        if expired is not None and service.archive:
+            service.finished_video = result
+        return result
+
+
+def finalize_video(proc, file):
     if proc.poll() is None:
         proc.send_signal(signal.SIGINT)
     try:

@@ -158,7 +158,7 @@ def run():
         "CLI observation",
     )
     desktop("archive")
-    check(mcp("video_start", dict(seconds=15))["started"], "Video started")
+    check(mcp("video_start", dict(seconds=60))["started"], "Video started")
     moved = mcp("act_and_verify", dict(action=action, expect=dict(mode="change", max_pixels=50)))
     print("Change", moved)
     check(moved["passed"], "Frame response")
