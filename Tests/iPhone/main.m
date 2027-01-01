@@ -2,6 +2,7 @@
 
 @interface Demo : UIViewController
 @property(nonatomic,strong) UILabel *result;
+@property(nonatomic) BOOL passed;
 @end
 
 @implementation Demo
@@ -46,7 +47,9 @@
     }
 }
 - (void)runTest {
-    self.result.text = [self.result.text isEqualToString:@"Ready"] ? @"Passed" : @"Ready";
+    // A swipe changes the label without changing the test state.
+    self.passed = !self.passed;
+    self.result.text = self.passed ? @"Passed" : @"Ready";
 }
 @end
 

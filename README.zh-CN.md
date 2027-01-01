@@ -4,11 +4,17 @@
 
 [English](README.md) · 简体中文 · [Android 版](https://github.com/soloong/Android-Mirror-Copilot) · [Glama](https://glama.ai/mcp/servers/soloong/iOS-Mirror-Copilot) · [MCP Registry](https://registry.modelcontextprotocol.io/?q=ios-mirror-copilot)
 
-在 Mac 上查看 iPhone、iPad 画面，用 OCR 和控件树检查页面，让 AI Agent 通过 MCP 或 CLI 复用同一条投屏连接。可录制桌面操作、生成用例、添加断言、回放并对比验证耗时。
+**点击发送成功，界面真的变了吗？** 在 Mac 上投屏 iPhone、iPad 或模拟器。手动操作后，让 AI Agent 用 OCR 和控件树核对结果。需要自动点击时再开启自动测试。
 
 [下载 Apple 芯片 Mac 版](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/iOS-Mirror-Copilot-1.0.0-macOS-arm64.zip) · [下载只读 Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb) · [版本说明](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.0.0)
 
 解压后将应用拖入「应用程序」。安装包使用临时签名，未经 Apple 公证。如果 macOS 拦截，可按下文从源码构建。Lite 扩展需要桌面应用和 Node.js 18+。
+
+**先上滑，再点击一次。示例页应该显示 Passed，却回到了 Ready。看两端修复前后的实测帧。** [↗ 查看复现步骤](docs/regression-demo.md)
+
+![先上滑，再点击一次。示例页应该显示 Passed，却回到了 Ready。看两端修复前后的实测帧。](docs/replay-zh.gif)
+
+**[生成 Lite 配置](docs/lite_setup.py)** · 在仓库根目录运行 `python3 docs/lite_setup.py codex`。其他客户端可选 `json` 或 `vscode`。将输出的条目合并到已有配置并重新加载。脚本只核对工具列表，不写配置，不操作设备。
 
 ![Mirror Copilot for iOS 桌面窗口，左侧为 iPhone 14 模拟器地图投屏，右侧为识别面板](docs/maps-desktop.jpg)
 

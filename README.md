@@ -4,13 +4,19 @@
 
 English · [简体中文](README.zh-CN.md) · [Android companion](https://github.com/soloong/Android-Mirror-Copilot) · [Glama](https://glama.ai/mcp/servers/soloong/iOS-Mirror-Copilot) · [MCP Registry](https://registry.modelcontextprotocol.io/?q=ios-mirror-copilot)
 
-**Test iPhone and iPad apps from a Mac, a terminal or an AI agent.** Mirror Copilot gives MCP clients and the desktop app a shared view of the same device. Ask an agent to read a screen, locate a button and check what changed after a tap.
+**Did the tap actually work?** Mirror an iPhone, iPad or simulator on your Mac. Reproduce a bug by hand and let an agent verify the result with OCR and the UI tree. Enable Automation for scripted input.
 
 [Connect a device](#connect-a-device) · [Set up MCP](#connect-an-ai-agent) · [Run the simulator test](#iphone-simulator) · [CLI examples](#cli)
 
 [Download for Apple silicon](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/iOS-Mirror-Copilot-1.0.0-macOS-arm64.zip) · [Read-only Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb) · [Release notes](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.0.0)
 
 Unzip the desktop app and move it to Applications. The build is ad hoc signed and not notarized. If macOS blocks it, build from source below. Lite requires the desktop app and Node.js 18+.
+
+**Swipe up, then tap once. The sample returned Ready instead of Passed. Watch both platforms before and after the fix.** [↗ Real test frames](docs/regression-demo.md)
+
+![Swipe up, then tap once. The sample returned Ready instead of Passed. Watch both platforms before and after the fix.](docs/replay-en.gif)
+
+**[Generate a Lite config](docs/lite_setup.py)** · From the repository root, run `python3 docs/lite_setup.py codex`. Use `json` or `vscode` for other clients. Merge the printed entry into your settings and reload. The script checks the tool list without changing files or touching a device.
 
 ![Mirror Copilot for iOS mirroring Maps on the iPhone 14 simulator, with the Inspect sidebar open](docs/maps-desktop.jpg)
 

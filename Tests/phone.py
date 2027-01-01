@@ -187,6 +187,10 @@ def run():
             break
         time.sleep(0.2)
     check(seq.get("verdict") == "passed", "Sequence swipe and UI verification")
+    check(mcp("tap", point)["sent"], "Run test after swiping")
+    check(mcp("wait_visual", expect)["matched"], "Swipe preserved the Ready state")
+    check(mcp("tap", point)["sent"], "Reset after swiping")
+    check(mcp("wait_visual", step["expect"])["matched"], "Reset restored Ready")
     if os.environ.get("MIRROR_TEMP_FIXTURE"):
         # Only the throwaway simulator created by iphone.sh is eligible.
         # Keep the screen and WDA binding live while removing a background app.
