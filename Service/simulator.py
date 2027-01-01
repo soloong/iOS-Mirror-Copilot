@@ -4,9 +4,11 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import signal
 import subprocess
 import uuid
+from time import monotonic
 from urllib.parse import urlsplit
 
 from device import xcode
@@ -97,22 +99,29 @@ def perform(service, stream, name, args, guard, root):
         root.mkdir(exist_ok=True, parents=True)
         file = root / (uuid.uuid4().hex + ".mp4")
         proc = subprocess.Popen(
-            command("io", target, "recordVideo", str(file)),
+            command("io", target, "recordVideo", "--codec=h264", str(file)),
             env=dict(os.environ, DEVELOPER_DIR=xcode()),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
         )
-        from time import monotonic
-
+        # Register immediately so revocation and the requested time limit also cover startup.
         with service.video_lock:
             try:
                 guard()
             except Exception:
                 proc.terminate()
-                proc.wait()
+                proc.communicate()
                 raise
             service.video = (proc, file, monotonic() + args.get("seconds", 15))
+        try:
+            wait_for_recording(proc, guard)
+            guard()
+            if not service.video or proc.poll() is not None:
+                raise RuntimeError("Recording stopped before the first frame")
+        except Exception:
+            stop_video(service)
+            raise
         return dict(started=True, file=str(file))
     if name in ("read_log", "crash_reports"):
         app = stream.driver.request("/wda/activeAppInfo")
@@ -180,7 +189,6 @@ def perform(service, stream, name, args, guard, root):
     elif name in ("start_app", "stop_app"):
         cmd = ["launch" if name == "start_app" else "terminate", target, package]
     elif name in ("install_app", "uninstall_app"):
-        from time import monotonic
 
         approval = service.approved
         if (
@@ -199,6 +207,23 @@ def perform(service, stream, name, args, guard, root):
     return dict(result=simctl(*cmd)[:300], simulator=target)
 
 
+def wait_for_recording(proc, guard):
+    # simctl emits this marker on stderr after processing the first video frame.
+    deadline = monotonic() + 15
+    output = b""
+    while monotonic() < deadline:
+        guard()
+        if not select.select([proc.stderr], [], [], 0.15)[0]:
+            continue
+        chunk = os.read(proc.stderr.fileno(), 4096)
+        if not chunk:
+            break
+        output = (output + chunk)[-8192:]
+        if b"Recording started" in output:
+            return
+    raise RuntimeError("No first video frame: " + output.decode(errors="replace")[-300:])
+
+
 def stop_video(service):
     with service.video_lock:
         video = service.video
@@ -208,9 +233,13 @@ def stop_video(service):
     proc, file, _ = video
     if proc.poll() is None:
         proc.send_signal(signal.SIGINT)
-        try:
-            proc.wait(5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-    return dict(stopped=True, file=str(file), bytes=file.stat().st_size if file.exists() else 0)
+    try:
+        _, errors = proc.communicate(timeout=15)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        return dict(stopped=True, file=str(file), bytes=0, reason="Video finalization timed out")
+    size = file.stat().st_size if file.exists() else 0
+    if not size or proc.returncode:
+        return dict(stopped=True, file=str(file), bytes=0, reason=errors.decode(errors="replace")[-300:])
+    return dict(stopped=True, file=str(file), bytes=size)
