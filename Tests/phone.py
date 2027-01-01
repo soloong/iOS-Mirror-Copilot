@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,10 @@ def cli(*args, stdin=None, denied=False):
     return json.loads(p.stdout)
 
 
+class AutomationRevoked(RuntimeError):
+    pass
+
+
 def mcp(name, args, lite=False):
     call = dict(
         jsonrpc="2.0",
@@ -59,6 +64,8 @@ def mcp(name, args, lite=False):
         )
         return
     if result["isError"]:
+        if result["content"][0]["text"] == "Enable Automation in the desktop app first":
+            raise AutomationRevoked(name)
         raise RuntimeError(str(result["content"])[:500])
     return json.loads(result["content"][-1]["text"])
 
@@ -211,16 +218,38 @@ def test_app_lifecycle():
     secondary = BUNDLE + ".secondary"
     opts = dict(package=secondary, confirm=True)
 
-    def install():
-        desktop(
-            "approve_app",
-            name="install_app",
-            package=secondary,
-            path=os.environ["MIRROR_TEMP_FIXTURE"],
-        )
-        check(mcp("install_app", opts)["simulator"] == udid, "Install secondary fixture")
+    def installed():
+        # A broken simulator must fail the test, never count as an uninstall.
+        data = subprocess.check_output(["xcrun", "simctl", "listapps", udid], timeout=30)
+        apps = plistlib.loads(subprocess.check_output(
+            ["plutil", "-convert", "xml1", "-o", "-", "-"], input=data, timeout=10
+        ))
+        if BUNDLE not in apps:
+            raise RuntimeError("Missing primary fixture")
+        return secondary in apps
 
-    install()
+    def change_app(name):
+        installing = name == "install_app"
+        check(installed() != installing, f"{name} precondition")
+        path = {"path": os.environ["MIRROR_TEMP_FIXTURE"]} if installing else {}
+        desktop("approve_app", name=name, package=secondary, **path)
+        try:
+            result = mcp(name, opts)
+        except AutomationRevoked:
+            # SpringBoard can pause MJPEG during installation. The post-action
+            # guard must still reject the RPC. Never repeat an ambiguous write.
+            state = desktop("frame")
+            check(state["mode"] == "watch" and not state["simulator_bound"]
+                  and not state["archive"], "Stream loss revoked privileges")
+            cli("tap", "1", "1", denied=True)
+            check(installed() == installing, f"{name} committed before revocation")
+            desktop("disconnect")
+            connect()
+            check(desktop("bind")["simulator"] == udid, "Recheck lifecycle identity")
+        else:
+            check(result["simulator"] == udid and installed() == installing, name)
+
+    change_app("install_app")
     check(mcp("start_app", opts)["simulator"] == udid, "Launch secondary fixture")
     check(
         mcp("start_app", dict(package=BUNDLE, confirm=True))["simulator"] == udid,
@@ -228,9 +257,8 @@ def test_app_lifecycle():
     )
     check(cli("runtime", BUNDLE)["pid"] > 0, "Primary fixture in foreground")
     check(mcp("stop_app", opts)["simulator"] == udid, "Stop secondary fixture")
-    desktop("approve_app", name="uninstall_app", package=secondary)
-    check(mcp("uninstall_app", opts)["simulator"] == udid, "Remove secondary fixture")
-    install()
+    change_app("uninstall_app")
+    change_app("install_app")
     check(
         mcp("launch_link", dict(url="mirrorfixture://test", confirm=True))["simulator"] == udid,
         "Custom URL",
