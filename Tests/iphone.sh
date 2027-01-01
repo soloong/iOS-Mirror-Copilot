@@ -115,7 +115,12 @@ xcrun simctl launch "$udid" io.github.soloong.mirrorfixture
 # Wait until XCTest can see the fixture, not just its launch process.
 curl --fail --silent --show-error --retry 2 --max-time 45 \
   http://127.0.0.1:8100/wda/activeAppInfo > "$work/active.json"
-MIRROR_TEMP_FIXTURE="$app" python3 -u Tests/phone.py "$udid" "$runtime" || {
+secondary="$work/MirrorSecondary.app"
+ditto "$app" "$secondary"
+plutil -replace CFBundleIdentifier -string io.github.soloong.mirrorfixture.secondary "$secondary/Info.plist"
+plutil -remove CFBundleURLTypes "$secondary/Info.plist"
+codesign --force --sign - "$secondary"
+MIRROR_TEMP_FIXTURE="$secondary" python3 -u Tests/phone.py "$udid" "$runtime" || {
   grep -Ei 'Cannot init screenshots|screenshot capture failed' build/wda.log | tail -5 | cut -c1-200 || true
   exit 1
 }

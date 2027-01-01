@@ -189,22 +189,32 @@ def run():
     check(seq.get("verdict") == "passed", "Sequence swipe and UI verification")
     if os.environ.get("MIRROR_TEMP_FIXTURE"):
         # Only the throwaway simulator created by iphone.sh is eligible.
-        opts = dict(package=BUNDLE, confirm=True)
+        # Keep the screen and WDA binding live while removing a background app.
+        secondary = BUNDLE + ".secondary"
+        opts = dict(package=secondary, confirm=True)
+
+        def install():
+            desktop(
+                "approve_app",
+                name="install_app",
+                package=secondary,
+                path=os.environ["MIRROR_TEMP_FIXTURE"],
+            )
+            check(mcp("install_app", opts)["simulator"] == udid, "Install secondary fixture")
+
+        install()
+        check(mcp("start_app", opts)["simulator"] == udid, "Launch secondary fixture")
+        check(mcp("start_app", dict(package=BUNDLE, confirm=True))["simulator"] == udid,
+              "Restore primary fixture")
+        check(cli("runtime", BUNDLE)["pid"] > 0, "Primary fixture in foreground")
+        check(mcp("stop_app", opts)["simulator"] == udid, "Stop secondary fixture")
+        desktop("approve_app", name="uninstall_app", package=secondary)
+        check(mcp("uninstall_app", opts)["simulator"] == udid, "Remove secondary fixture")
+        install()
         check(
             mcp("launch_link", dict(url="mirrorfixture://test", confirm=True))["simulator"] == udid,
             "Custom URL",
         )
-        check(mcp("stop_app", opts)["simulator"] == udid, "Stop fixture")
-        desktop("approve_app", name="uninstall_app", package=BUNDLE)
-        check(mcp("uninstall_app", opts)["simulator"] == udid, "Remove test fixture")
-        desktop(
-            "approve_app",
-            name="install_app",
-            package=BUNDLE,
-            path=os.environ["MIRROR_TEMP_FIXTURE"],
-        )
-        check(mcp("install_app", opts)["simulator"] == udid, "Reinstall test fixture")
-        check(mcp("start_app", opts)["simulator"] == udid, "Launch fixture")
     desktop("revoke")
     cli("tap", "1", "1", denied=True)
     result = dict(runtime=runtime, health=cli("stream-health"), report=report, ocr=lines)
