@@ -15,6 +15,12 @@ screenshot ui_state find_text wait_text wait_visual run_case regression_compare 
 if set(lite) != TOOLS.keys() - WRITES:
     raise ValueError("Review Lite permissions before updating the bundle")
 catalog = dict(version=VERSION, tools=[TOOLS[k] for k in lite])
+# Keep the published 1.0.0 archive byte-identical for Registry checksum verification.
+if VERSION == "1.0.0":
+    catalog["tools"] = [
+        {key: value for key, value in tool.items() if key != "annotations"}
+        for tool in catalog["tools"]
+    ]
 base = root / "mcpb"
 files = {
     "manifest.json": (base / "manifest.json").read_bytes(),

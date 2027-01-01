@@ -1,0 +1,1166 @@
+{
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "mirror_capabilities",
+      "description": "Available tools, permissions and current iOS connection",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_status",
+      "description": "Current screen and mode",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_windows",
+      "description": "List active windows",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_devices",
+      "description": "List USB devices",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_stream_health",
+      "description": "Frame interval and host ingress statistics",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_diagnose",
+      "description": "Local setup and stream diagnostics",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_ocr",
+      "description": "Read visible text with original screen pixel boxes",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_inspect",
+      "description": "Read OCR and stream status",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_screenshot",
+      "description": "Current mirrored frame",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_ui_state",
+      "description": "Read iOS accessibility elements",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_find_text",
+      "description": "Find text in current frame",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_wait_text",
+      "description": "Wait for OCR match",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "timeout_ms": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_wait_visual",
+      "description": "Check conditions such as {\"ocr\":\"OK\"} or {\"ui\":\"OK\"}",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "mode": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer"
+          },
+          "interval_ms": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "conditions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_run_case",
+      "description": "Read-only visual assertion steps",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_tap",
+      "description": "Tap frame pixels. Requires Automation",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_swipe",
+      "description": "Drag between frame pixels",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "end_x": {
+            "type": "integer"
+          },
+          "end_y": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "end_x",
+          "end_y"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_send_text",
+      "description": "Type into focused field. Do not send secrets",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_click_text",
+      "description": "Tap one confident exact OCR result",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "verify_text": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_case_record_start",
+      "description": "Record successful mirrored gestures for a bundle ID",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_case_record_stop",
+      "description": "Return plan for review",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_regression_start",
+      "description": "Approved plan of tap/swipe actions with optional expect conditions",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "metrics": {
+            "type": "boolean"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "baseline": {
+            "type": "object"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_regression_compare",
+      "description": "Compare response measurements for identical plans",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baselines": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "baselines"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_runtime",
+      "description": "Foreground process and stream statistics",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_profile_start",
+      "description": "Sample WDA and stream health. Archive and Time Profiler require separate desktop approval",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "interval_s": {
+            "type": "integer"
+          },
+          "trace_seconds": {
+            "type": "integer"
+          },
+          "archive": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_profile_report",
+      "description": "Get a JSON or HTML run report",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_profile_status",
+      "description": "Regression run status",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_profile_stop",
+      "description": "Regression run stop",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_find_color",
+      "description": "Count #RRGGBB pixels, region [x,y,width,height]",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "min_pixels": {
+            "type": "integer"
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "tolerance": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_find_image",
+      "description": "Locate a template [x,y,w,h] from an observe baseline or history frame",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "tolerance": {
+            "type": "integer"
+          },
+          "baseline_id": {
+            "type": "integer"
+          },
+          "capture_id": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_compare",
+      "description": "Compare pixels to a baseline or history frame",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "max_pixels": {
+            "type": "integer"
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "tolerance": {
+            "type": "integer"
+          },
+          "baseline_id": {
+            "type": "integer"
+          },
+          "capture_id": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_observe",
+      "description": "mode baseline, compare, change or stable",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer"
+          },
+          "stable_ms": {
+            "type": "integer"
+          },
+          "max_pixels": {
+            "type": "integer"
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "tolerance": {
+            "type": "integer"
+          },
+          "baseline_id": {
+            "type": "integer"
+          },
+          "capture_id": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_response",
+      "description": "Wait for next visual change and measure host elapsed time",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "timeout_ms": {
+            "type": "integer"
+          },
+          "max_pixels": {
+            "type": "integer"
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "tolerance": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_timeline",
+      "description": "Desktop opt-in recent frames and gestures. Pass capture_id and ocr to inspect text",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "capture_id": {
+            "type": "integer"
+          },
+          "ocr": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_act_and_verify",
+      "description": "action {action: tap/swipe/click_text,...}, expect {conditions:[...]} or {mode:change/stable}. Do not retry on uncertain send",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "object"
+          },
+          "expect": {
+            "type": "object"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "expect"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_sequence",
+      "description": "Execute a confirmed package-scoped plan asynchronously; use profile_status",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "steps",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_simulators",
+      "description": "List installed iOS simulators",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_start_app",
+      "description": "Bound simulator only. Install/removal additionally require desktop review",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_stop_app",
+      "description": "Bound simulator only. Install/removal additionally require desktop review",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_install_app",
+      "description": "Bound simulator only. Install/removal additionally require desktop review",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_uninstall_app",
+      "description": "Bound simulator only. Install/removal additionally require desktop review",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_launch_link",
+      "description": "Open a URL on the approved simulator",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_read_log",
+      "description": "Last 10 seconds for foreground simulator process; requires archival",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_crash_reports",
+      "description": "Recent matching simulator crash summaries; requires archival",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_video_start",
+      "description": "Record approved simulator screen for 1-120 seconds; requires archival",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_video_stop",
+      "description": "Finalize current video",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

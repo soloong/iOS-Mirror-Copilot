@@ -15,6 +15,7 @@ def tool(name, help_text, required="", control=False, **fields):
     TOOLS[name] = dict(
         name="mirror_" + name,
         description=help_text,
+        annotations={"readOnlyHint": not control},
         inputSchema=dict(
             type="object",
             properties=properties,

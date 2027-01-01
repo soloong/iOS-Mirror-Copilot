@@ -54,6 +54,10 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp, socket.socket(socket.AF_UNI
     ]
     assert hello["protocolVersion"] == "2025-06-18"
     assert len(listing["tools"]) == 22
+    source = json.loads(Path("mcpb/catalog.json").read_text())["tools"]
+    # The published 1.0.0 tools predate readOnlyHint.
+    expected = {t["name"]: {k: v for k, v in t.items() if k != "annotations"} for t in source}
+    assert {t["name"]: t for t in listing["tools"]} == expected
     assert blocked["isError"] and seen == ["status"]
     assert json.loads(status["content"][0]["text"])["mode"] == "watch"
     print("PASS: registry bundle reads status, blocks control and advertises only Lite")
