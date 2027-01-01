@@ -3,7 +3,8 @@
 import json
 from pathlib import Path
 import sys
-from unittest.mock import Mock
+from time import monotonic
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Service"))
 from catalog import TOOLS, WRITES, validate
@@ -57,6 +58,40 @@ for name in (
     except PermissionError:
         continue
     raise AssertionError(name)
+
+# Losing the grant during simctl must fail the call, even if simctl returned
+# successfully. The consumed approval cannot be reused after re-enabling.
+service.manual = False
+service.expiry = monotonic() + 900
+service.simulator = "fixture"
+opts = dict(package="test.secondary", confirm=True)
+service.admin(dict(cmd="approve_app", name="uninstall_app", package=opts["package"]))
+
+
+def revoke_during_operation(*args):
+    service.revoke()
+    return ""
+
+
+with patch("simulator.simctl", side_effect=revoke_during_operation) as dispatch:
+    try:
+        service.call("uninstall_app", opts)
+    except PermissionError as exc:
+        assert "Enable Automation" in str(exc)
+    else:
+        raise AssertionError("Revoked operation returned success")
+    assert service.approved is None and service.simulator is None
+    service.expiry = monotonic() + 900
+    service.simulator = "fixture"
+    try:
+        service.call("uninstall_app", opts)
+    except PermissionError as exc:
+        assert "Approve this operation" in str(exc)
+    else:
+        raise AssertionError("Reused a stale app approval")
+    dispatch.assert_called_once_with("uninstall", "fixture", opts["package"])
+service.revoke()
+
 for invalid in ({"region": [0, 0, -1, 1]}, {"region": [0, 0, True, 10]}, {"window_id": "../main"}):
     try:
         validate("ocr", invalid)

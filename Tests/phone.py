@@ -63,7 +63,7 @@ def mcp(name, args, lite=False):
     return json.loads(result["content"][-1]["text"])
 
 
-def run():
+def connect():
     desktop("connect", serial="localhost")
     for _ in range(125):
         frame = desktop("frame")
@@ -72,14 +72,19 @@ def run():
         time.sleep(0.2)
     check(frame["connected"], f"Fresh screen on {runtime}")
     print("Stream", frame["health"])
-    video = frame["health"]["source"] == "MJPEG"
+    check(frame["health"]["source"] == "MJPEG", "WDA MJPEG stream")
     cli("tap", "1", "1", denied=True)
     check(frame["mode"] == "manual", "Manual on connect")
+    check(not frame["archive"] and not frame["simulator_bound"], "No inherited privileges")
     desktop("enable")
     # Runner startup and session creation can change the active app.
     subprocess.run(["xcrun", "simctl", "launch", udid, BUNDLE], check=True)
     time.sleep(2)
     check(cli("runtime", BUNDLE)["pid"] > 0, "Fixture in foreground")
+
+
+def run():
+    connect()
     check(cli("ui-state", "--contains", "Ready")["nodes"], "Accessibility tree contains Ready")
     frame = desktop("frame")
     Path("build/before.jpg").write_bytes(base64.b64decode(frame["image"]))
@@ -191,40 +196,48 @@ def run():
     check(mcp("wait_visual", expect)["matched"], "Swipe preserved the Ready state")
     check(mcp("tap", point)["sent"], "Reset after swiping")
     check(mcp("wait_visual", step["expect"])["matched"], "Reset restored Ready")
-    if os.environ.get("MIRROR_TEMP_FIXTURE"):
-        # Only the throwaway simulator created by iphone.sh is eligible.
-        # Keep the screen and WDA binding live while removing a background app.
-        secondary = BUNDLE + ".secondary"
-        opts = dict(package=secondary, confirm=True)
-
-        def install():
-            desktop(
-                "approve_app",
-                name="install_app",
-                package=secondary,
-                path=os.environ["MIRROR_TEMP_FIXTURE"],
-            )
-            check(mcp("install_app", opts)["simulator"] == udid, "Install secondary fixture")
-
-        install()
-        check(mcp("start_app", opts)["simulator"] == udid, "Launch secondary fixture")
-        check(mcp("start_app", dict(package=BUNDLE, confirm=True))["simulator"] == udid,
-              "Restore primary fixture")
-        check(cli("runtime", BUNDLE)["pid"] > 0, "Primary fixture in foreground")
-        check(mcp("stop_app", opts)["simulator"] == udid, "Stop secondary fixture")
-        desktop("approve_app", name="uninstall_app", package=secondary)
-        check(mcp("uninstall_app", opts)["simulator"] == udid, "Remove secondary fixture")
-        install()
-        check(
-            mcp("launch_link", dict(url="mirrorfixture://test", confirm=True))["simulator"] == udid,
-            "Custom URL",
-        )
     desktop("revoke")
     cli("tap", "1", "1", denied=True)
     result = dict(runtime=runtime, health=cli("stream-health"), report=report, ocr=lines)
     Path("build/iphone.json").write_text(json.dumps(result, indent=2))
     desktop("disconnect")
-    check(video, "WDA MJPEG stream " + str(frame["health"]))
+
+
+def test_app_lifecycle():
+    # New WDA session on iphone.sh's disposable simulator. Never reuse the
+    # archive grant, device binding or approvals from the UI regression.
+    connect()
+    check(desktop("bind")["simulator"] == udid, "Check lifecycle simulator identity")
+    secondary = BUNDLE + ".secondary"
+    opts = dict(package=secondary, confirm=True)
+
+    def install():
+        desktop(
+            "approve_app",
+            name="install_app",
+            package=secondary,
+            path=os.environ["MIRROR_TEMP_FIXTURE"],
+        )
+        check(mcp("install_app", opts)["simulator"] == udid, "Install secondary fixture")
+
+    install()
+    check(mcp("start_app", opts)["simulator"] == udid, "Launch secondary fixture")
+    check(
+        mcp("start_app", dict(package=BUNDLE, confirm=True))["simulator"] == udid,
+        "Restore primary fixture",
+    )
+    check(cli("runtime", BUNDLE)["pid"] > 0, "Primary fixture in foreground")
+    check(mcp("stop_app", opts)["simulator"] == udid, "Stop secondary fixture")
+    desktop("approve_app", name="uninstall_app", package=secondary)
+    check(mcp("uninstall_app", opts)["simulator"] == udid, "Remove secondary fixture")
+    install()
+    check(
+        mcp("launch_link", dict(url="mirrorfixture://test", confirm=True))["simulator"] == udid,
+        "Custom URL",
+    )
+    desktop("revoke")
+    cli("tap", "1", "1", denied=True)
+    desktop("disconnect")
 
 
 with tempfile.TemporaryDirectory(dir="/tmp") as home:
@@ -238,6 +251,15 @@ with tempfile.TemporaryDirectory(dir="/tmp") as home:
     )
     try:
         run()
+        if os.environ.get("MIRROR_TEMP_FIXTURE"):
+            test_app_lifecycle()
+    except Exception:
+        try:
+            state = desktop("frame")
+            print("Failure context", state["mode"], state["health"], flush=True)
+        except Exception as error:
+            print("Status unavailable", type(error).__name__)
+        raise
     finally:
         process.stdin.close()
         process.wait(timeout=20)
