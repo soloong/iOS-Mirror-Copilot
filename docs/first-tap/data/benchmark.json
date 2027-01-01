@@ -1,0 +1,914 @@
+[
+  {
+    "pair": 1,
+    "mode": "serial",
+    "total_ms": 3894,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 75
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 460
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 721
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 984
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 269
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1674
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2292
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2909
+      }
+    ]
+  },
+  {
+    "pair": 1,
+    "mode": "parallel",
+    "total_ms": 2954,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 5
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 397
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 661
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 865
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 281
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1658
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2308
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2954
+      }
+    ]
+  },
+  {
+    "pair": 2,
+    "mode": "parallel",
+    "total_ms": 2944,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 80
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 518
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 785
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 995
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 269
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1670
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2288
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2943
+      }
+    ]
+  },
+  {
+    "pair": 2,
+    "mode": "serial",
+    "total_ms": 3824,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 77
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 443
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 707
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 904
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 258
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1638
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2290
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2921
+      }
+    ]
+  },
+  {
+    "pair": 3,
+    "mode": "serial",
+    "total_ms": 3954,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 80
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 449
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 735
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 1017
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 261
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1662
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2290
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2937
+      }
+    ]
+  },
+  {
+    "pair": 3,
+    "mode": "parallel",
+    "total_ms": 3057,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 73
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 460
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 722
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 920
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 280
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1768
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2408
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 3056
+      }
+    ]
+  },
+  {
+    "pair": 4,
+    "mode": "parallel",
+    "total_ms": 2889,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 73
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 454
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 719
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 988
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 264
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1650
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2273
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2889
+      }
+    ]
+  },
+  {
+    "pair": 4,
+    "mode": "serial",
+    "total_ms": 3922,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 75
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 440
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 700
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 961
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 276
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1667
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2308
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2961
+      }
+    ]
+  },
+  {
+    "pair": 5,
+    "mode": "serial",
+    "total_ms": 3798,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 6
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 403
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 668
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 863
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 270
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1661
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2303
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2935
+      }
+    ]
+  },
+  {
+    "pair": 5,
+    "mode": "parallel",
+    "total_ms": 2959,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 75
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 434
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 700
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 966
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 275
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1655
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2293
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2958
+      }
+    ]
+  },
+  {
+    "pair": 6,
+    "mode": "parallel",
+    "total_ms": 2953,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 5
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 395
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 658
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 859
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 278
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1662
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2306
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2953
+      }
+    ]
+  },
+  {
+    "pair": 6,
+    "mode": "serial",
+    "total_ms": 3903,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 80
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 448
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 714
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 983
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 268
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1640
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2285
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2921
+      }
+    ]
+  },
+  {
+    "pair": 7,
+    "mode": "serial",
+    "total_ms": 3891,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 6
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 404
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 667
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 860
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 273
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1760
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2387
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 3032
+      }
+    ]
+  },
+  {
+    "pair": 7,
+    "mode": "parallel",
+    "total_ms": 2930,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 75
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 460
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 728
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 992
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 265
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1643
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2291
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2929
+      }
+    ]
+  },
+  {
+    "pair": 8,
+    "mode": "parallel",
+    "total_ms": 2959,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 5
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 365
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 632
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 825
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 283
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1669
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2313
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2959
+      }
+    ]
+  },
+  {
+    "pair": 8,
+    "mode": "serial",
+    "total_ms": 3880,
+    "Android": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 76
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 444
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 706
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 972
+      }
+    ],
+    "iOS": [
+      {
+        "event": "open",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 270
+      },
+      {
+        "event": "swipe",
+        "expected": "Swiped up",
+        "observed": "Swiped up",
+        "ms": 1641
+      },
+      {
+        "event": "tap",
+        "expected": "Passed",
+        "observed": "Passed",
+        "ms": 2288
+      },
+      {
+        "event": "tap",
+        "expected": "Ready",
+        "observed": "Ready",
+        "ms": 2908
+      }
+    ]
+  }
+]

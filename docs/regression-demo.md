@@ -1,5 +1,28 @@
 # A tap was sent. Did the test pass?
 
+[▶ English · 60 s](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/EN.mp4) · [▶ 中文 · 60 秒](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/ZH.mp4) · [Java + Objective-C patch](first-tap/fix.diff) · [Raw timings](first-tap/data/benchmark.json)
+
+## One swipe, one tap, no retries
+
+The agent reproduced a known bug on an Android 12 emulator and an iPhone 14 simulator. A tap without a swipe passed on both. After a swipe, OCR read `Ready` where the test expected `Passed`. A second tap could have hidden the failure. The agent stopped, compared the two handlers and moved state out of the label. After rebuilding, both apps passed on the first tap and reset on the next.
+
+The video uses edited screen recordings and overlays the actual code changes. Android used ADB for gestures and read-only Lite MCP for observation. iOS used Full MCP with Automation enabled for both gestures. Each platform checked four states with `mirror_ocr`. [Compare the recorded steps](first-tap/data/).
+
+| Warm regression | Median across 8 pairs |
+| --- | ---: |
+| Android then iOS | 3,892.5 ms |
+| Android and iOS together | 2,953.5 ms |
+
+We alternated which mode ran first. All 128 benchmark checks passed. Parallel execution cut median elapsed time by **24.1%**. Timing starts with both apps ready and ends when both reset checks pass. It excludes diagnosis, editing, builds, installation, startup and the pauses in the video. Run `python3 docs/first-tap/verify.py` from a checkout to check the saved results offline.
+
+## 首次点击失败后，先别重试
+
+这是两个原生示例中的已知缺陷。直接点击，两端都通过。先上滑再点击，OCR 却读到 Ready。重试会掩盖这次失败。Agent 对照两端处理器，发现上滑改写了用于判断状态的文案。改用独立布尔值并重新编译后，两端首次点击通过，第二次点击复位。
+
+视频由模拟器录屏剪辑而成，叠加了代码改动。Android 通过 ADB 操作、只读 Lite MCP 观察，iOS 通过已授权的 Full MCP 上滑和点击。两端均使用 OCR 验证。预热后交替安排串行和并行的先后顺序，8 组共 128 次检查全部通过。24.1% 仅表示双端并行回归的耗时降幅，不含诊断、改码、构建、安装、启动或剪辑停顿。
+
+## Earlier GIF capture / 原动图的录制方式
+
 This replay uses actual mirrored frames from two separate runs, paced for reading. The bug lives in the sample UI. Android recreates the original UIKit fixture logic. No production app, account or live customer data was used.
 
 | Step | Original | Fixed |

@@ -1,0 +1,20 @@
+[
+  {
+    "event": "open",
+    "expected": "Ready",
+    "observed": "Ready",
+    "ms": 85
+  },
+  {
+    "event": "swipe",
+    "expected": "Swiped up",
+    "observed": "Swiped up",
+    "ms": 1488
+  },
+  {
+    "event": "tap",
+    "expected": "Passed",
+    "observed": "Ready",
+    "ms": 2816
+  }
+]

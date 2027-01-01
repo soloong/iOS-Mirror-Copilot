@@ -1,0 +1,18 @@
+diff -U0 -r lab/before/Demo.java lab/fixed/Demo.java
+--- lab/before/Demo.java	2027-01-01 18:46:35
++++ lab/fixed/Demo.java	2027-01-01 18:47:19
+@@ -10,0 +11 @@
++    private boolean passed;
+@@ -38 +39 @@
+-            boolean passed = "Ready".contentEquals(status.getText());
++            passed = !passed;
+diff -U0 -r lab/before/main.m lab/fixed/main.m
+--- lab/before/main.m	2027-01-01 18:45:28
++++ lab/fixed/main.m	2027-01-01 18:47:19
+@@ -4,0 +5 @@
++@property(nonatomic) BOOL passed;
+@@ -49,2 +50,2 @@
+-    BOOL passed = [self.result.text isEqualToString:@"Ready"];
+-    self.result.text = passed ? @"Passed" : @"Ready";
++    self.passed = !self.passed;
++    self.result.text = self.passed ? @"Passed" : @"Ready";

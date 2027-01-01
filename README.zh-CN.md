@@ -12,9 +12,11 @@
 
 解压后将应用拖入「应用程序」。安装包使用临时签名，未经 Apple 公证。如果 macOS 拦截，可按下文从源码构建。Lite 扩展需要桌面应用和 Node.js 18+。
 
-**先上滑，再点击一次。示例页应该显示 Passed，却回到了 Ready。看两端修复前后的实测帧。** [↗ 查看复现步骤](docs/regression-demo.md)
+**为什么上滑后第一次点击会失败？** AI Agent 用 OCR 复现双端示例的故障，对照发现按钮误把文案当成状态，改用布尔值后自动回归。预热后做了 8 组配对测试，双端从串行改为并行，回归耗时中位数从 3.89 秒降到 2.95 秒，缩短 **24.1%**。
 
-![先上滑，再点击一次。示例页应该显示 Passed，却回到了 Ready。看两端修复前后的实测帧。](docs/replay-zh.gif)
+[▶ 中文 · 60 秒](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/ZH.mp4) · [▶ English · 60 s](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/EN.mp4) · [案例、补丁与实测记录](docs/regression-demo.md)
+
+[![先上滑，再点击一次。示例页应该显示 Passed，却回到了 Ready。看两端修复前后的实测帧。](docs/replay-zh.gif)](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/ZH.mp4)
 
 **[生成 Lite 配置](docs/lite_setup.py)** · 在仓库根目录运行 `python3 docs/lite_setup.py codex`。其他客户端可选 `json` 或 `vscode`。将输出的条目合并到已有配置并重新加载。脚本只核对工具列表，不写配置，不操作设备。
 
