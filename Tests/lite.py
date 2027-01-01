@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 with tempfile.TemporaryDirectory(dir="/tmp") as tmp, socket.socket(socket.AF_UNIX) as listener:
     bundle = Path(tmp) / "bundle"
-    with ZipFile("build/ios-mirror-copilot-0.2.0.mcpb") as z:
+    with ZipFile("build/ios-mirror-copilot-1.0.0.mcpb") as z:
         z.extractall(bundle)
     directory = Path(tmp) / "Library/Application Support/iOSMirrorCopilot"
     directory.mkdir(parents=True)
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp, socket.socket(socket.AF_UNI
         json.loads(line)["result"] for line in result.stdout.splitlines()
     ]
     assert hello["protocolVersion"] == "2025-06-18"
-    assert len(listing["tools"]) == 15
+    assert len(listing["tools"]) == 22
     assert blocked["isError"] and seen == ["status"]
     assert json.loads(status["content"][0]["text"])["mode"] == "watch"
     print("PASS: registry bundle reads status, blocks control and advertises only Lite")

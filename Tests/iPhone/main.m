@@ -8,6 +8,8 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.whiteColor;
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragged:)];
+    [self.view addGestureRecognizer:pan];
     UILabel *title = [UILabel new];
     title.text = @"Mirror Copilot";
     title.font = [UIFont boldSystemFontOfSize:34];
@@ -32,6 +34,16 @@
         [button.widthAnchor constraintEqualToConstant:220],
         [button.heightAnchor constraintEqualToConstant:66]
     ]];
+}
+- (void)dragged:(UIPanGestureRecognizer *)pan {
+    if (pan.state != UIGestureRecognizerStateEnded) return;
+    CGPoint delta = [pan translationInView:self.view];
+    if (hypot(delta.x, delta.y) < 30) return;
+    if (fabs(delta.x) > fabs(delta.y)) {
+        self.result.text = delta.x > 0 ? @"Swiped right" : @"Swiped left";
+    } else {
+        self.result.text = delta.y > 0 ? @"Swiped down" : @"Swiped up";
+    }
 }
 - (void)runTest {
     self.result.text = [self.result.text isEqualToString:@"Ready"] ? @"Passed" : @"Ready";

@@ -1,0 +1,216 @@
+"""Only target a simulator proven to own WDA's foreground app process."""
+
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import uuid
+from urllib.parse import urlsplit
+
+from device import xcode
+
+
+def command(*args):
+    if not xcode():
+        raise ValueError("Full Xcode required")
+    return ["/usr/bin/xcrun", "simctl", *args]
+
+
+def simctl(*args):
+    p = subprocess.run(
+        command(*args),
+        env=dict(os.environ, DEVELOPER_DIR=xcode()),
+        capture_output=True,
+        timeout=20,
+    )
+    if p.returncode:
+        raise ValueError(p.stderr.decode(errors="replace")[:300])
+    return p.stdout.decode(errors="replace")
+
+
+def available():
+    devices = json.loads(simctl("list", "devices", "available", "-j"))["devices"]
+    return [
+        dict(name=d["name"], udid=d["udid"], state=d["state"], runtime=k.split(".")[-1])
+        for k, items in devices.items()
+        if ".iOS-" in k
+        for d in items
+    ]
+
+
+def process(stream, app):
+    if stream.driver.usb is not None or int(app["pid"]) <= 0:
+        return {}
+    line = subprocess.run(
+        ["/bin/ps", "-ww", "-p", str(int(app["pid"])), "-o", "%cpu=,rss=,comm="],
+        text=True,
+        capture_output=True,
+        timeout=3,
+    ).stdout.strip()
+    match = re.fullmatch(
+        r"([0-9.]+)\s+(\d+)\s+(.*/CoreSimulator/Devices/([0-9A-F-]{36})/data/.+\.app/([^/]+))",
+        line,
+    )
+    if not match:
+        return {}
+    cpu, rss, path, udid, exe = match.groups()
+    import plistlib
+
+    with (Path(path).parent / "Info.plist").open("rb") as f:
+        info = plistlib.load(f)
+    if info["CFBundleIdentifier"] != app["bundleId"] or info["CFBundleExecutable"] != exe:
+        return {}
+    return dict(
+        simulator=udid,
+        cpu_percent=float(cpu),
+        rss_kib=int(rss),
+        executable=exe,
+        version=info.get("CFBundleShortVersionString"),
+    )
+
+
+def bind(stream):
+    app = stream.driver.request("/wda/activeAppInfo")
+    target = process(stream, app).get("simulator")
+    if not target:
+        raise ValueError("Open a user-installed simulator app to identify this device")
+    return target
+
+
+def perform(service, stream, name, args, guard, root):
+    if name == "video_stop":
+        return stop_video(service)
+    target = service.simulator
+    if not target:
+        raise PermissionError("Approve simulator access in this window first")
+    package = args.get("package", "")
+    if package and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{1,180}", package):
+        raise ValueError("Invalid bundle ID")
+    if name in ("read_log", "crash_reports", "video_start") and not service.archive:
+        raise PermissionError("Desktop archive approval required")
+    guard()
+    if name == "video_start":
+        if service.video or not 1 <= args.get("seconds", 15) <= 120:
+            raise ValueError("Video busy or invalid duration")
+        root.mkdir(exist_ok=True, parents=True)
+        file = root / (uuid.uuid4().hex + ".mp4")
+        proc = subprocess.Popen(
+            command("io", target, "recordVideo", str(file)),
+            env=dict(os.environ, DEVELOPER_DIR=xcode()),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        from time import monotonic
+
+        with service.video_lock:
+            try:
+                guard()
+            except Exception:
+                proc.terminate()
+                proc.wait()
+                raise
+            service.video = (proc, file, monotonic() + args.get("seconds", 15))
+        return dict(started=True, file=str(file))
+    if name in ("read_log", "crash_reports"):
+        app = stream.driver.request("/wda/activeAppInfo")
+        detail = process(stream, app)
+        if detail.get("simulator") != target or app["bundleId"] != package:
+            raise ValueError("Foreground mismatch")
+        pid = int(app["pid"])
+        if name == "read_log":
+            guard()
+            data = simctl(
+                "spawn",
+                target,
+                "log",
+                "show",
+                "--last",
+                "10s",
+                "--style",
+                "compact",
+                "--predicate",
+                f"processIdentifier == {pid}",
+            )
+            return dict(pid=pid, lines=data[-24000:].splitlines()[-120:])
+        reports = []
+        for file in sorted(
+            (Path.home() / "Library/Logs/DiagnosticReports").glob("*.ips"), reverse=True
+        )[:300]:
+            if (
+                not file.name.startswith(detail["executable"] + "-")
+                or file.stat().st_size > 5000000
+            ):
+                continue
+            try:
+                header, body = file.read_text().split("\n", 1)
+                data = json.loads(body)
+                if json.loads(header).get("bundleID") == package and target in data.get(
+                    "procPath", ""
+                ):
+                    reports.append(
+                        {
+                            k: data.get(k)
+                            for k in (
+                                "captureTime",
+                                "exception",
+                                "termination",
+                                "faultingThread",
+                            )
+                        }
+                    )
+            except (ValueError, OSError):
+                continue
+            if len(reports) == 10:
+                break
+        return dict(reports=reports)
+    if not args.get("confirm"):
+        raise ValueError("Explicit confirm required")
+    if name == "launch_link":
+        url = args["url"]
+        if (
+            not urlsplit(url).scheme
+            or urlsplit(url).scheme in ("file", "data", "javascript")
+            or any(c.isspace() for c in url)
+        ):
+            raise ValueError("Invalid application link")
+        cmd = ["openurl", target, url]
+    elif name in ("start_app", "stop_app"):
+        cmd = ["launch" if name == "start_app" else "terminate", target, package]
+    elif name in ("install_app", "uninstall_app"):
+        from time import monotonic
+
+        approval = service.approved
+        if (
+            not approval
+            or approval[:2] != (name, package)
+            or approval[3] != service.epoch
+            or approval[4] < monotonic()
+        ):
+            raise PermissionError("Approve this operation and app on desktop first")
+        path = approval[2]
+        service.approved = None
+        cmd = ["install", target, path] if name == "install_app" else ["uninstall", target, package]
+    else:
+        raise ValueError("Unsupported action")
+    guard()
+    return dict(result=simctl(*cmd)[:300], simulator=target)
+
+
+def stop_video(service):
+    with service.video_lock:
+        video = service.video
+        service.video = None
+    if not video:
+        return dict(stopped=False)
+    proc, file, _ = video
+    if proc.poll() is None:
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    return dict(stopped=True, file=str(file), bytes=file.stat().st_size if file.exists() else 0)

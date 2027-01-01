@@ -9,6 +9,7 @@ import uuid
 from time import monotonic
 
 from device import xcode
+from simulator import process
 
 
 def runtime(stream, package):
@@ -16,20 +17,53 @@ def runtime(stream, package):
     app = stream.driver.request("/wda/activeAppInfo")
     if app["bundleId"] != package:
         raise ValueError("Expected foreground app " + package)
+    latency = round((monotonic() - start) * 1000, 1)
     return dict(
         package=package,
         pid=int(app["pid"]),
         stream=stream.health(),
-        wda_roundtrip_ms=round((monotonic() - start) * 1000, 1),
+        **process(stream, app),
+        wda_roundtrip_ms=latency,
     )
 
 
 def document(data):
-    return (
-        '<!doctype html><meta charset="utf-8"><title>Mirror Copilot</title><h1>Mirror Copilot for iOS</h1><pre>'
-        + html.escape(json.dumps(data, ensure_ascii=False, indent=2))
-        + "</pre>"
+    def safe(value):
+        return html.escape(str(value))
+
+    title = data.get("title") or data.get("package", "Mirror Copilot")
+    verdict = data.get("verdict", data.get("state", ""))
+    sections = [
+        "<!doctype html><meta charset=utf-8><title>Mirror Copilot</title>",
+        "<style>body{font:16px system-ui;margin:5% auto;max-width:960px;color:#1b2743;padding:20px}strong{color:#4347bf}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6fa;padding:18px}</style>",
+        "<strong>Mirror Copilot for iOS</strong>",
+        f"<h1>{safe(title)}</h1><h2>{safe(verdict)}</h2>",
+    ]
+    for key in ("completed_rounds", "sent", "elapsed_ms", "version", "sample_count", "error"):
+        if key in data:
+            sections.append(f"<p>{key} &nbsp; <b>{safe(data[key])}</b></p>")
+    if data.get("summary"):
+        sections.append(
+            "<table><tr><th>Metric</th><th>Mean</th><th>Peak</th><th>End − start</th></tr>"
+        )
+        for key, values in data["summary"].items():
+            sections.append(
+                "<tr><td>"
+                + safe(key)
+                + "</td>"
+                + "".join(f"<td>{safe(values[k])}</td>" for k in ("mean", "peak", "delta"))
+                + "</tr>"
+            )
+        sections.append("</table>")
+    sections.append(
+        "<p>Timing includes host and WDA work. Simulator RSS is in KiB. Stream FPS measures incoming frames.</p>"
     )
+    sections.append(
+        "<details open><summary>Evidence</summary><pre>"
+        + safe(json.dumps(data, ensure_ascii=False, indent=2))
+        + "</pre></details>"
+    )
+    return "".join(sections)
 
 
 class Profile:
@@ -99,7 +133,17 @@ class Profile:
                     raise RuntimeError("Time Profiler could not capture this process")
                 self.data["trace"] = str(self.folder / "cpu.trace")
             service.authorized(stream, epoch)
-            self.data["state"] = "completed"
+            samples = self.data["samples"]
+            summary = {}
+            for field in ("cpu_percent", "rss_kib", "wda_roundtrip_ms"):
+                series = [s[field] for s in samples if field in s]
+                if series:
+                    summary[field] = dict(
+                        peak=max(series),
+                        mean=round(sum(series) / len(series), 2),
+                        delta=series[-1] - series[0],
+                    )
+            self.data.update(summary=summary, state="completed")
         except InterruptedError:
             self.data["state"] = "stopped"
         except Exception as exc:

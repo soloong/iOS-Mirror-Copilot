@@ -16,7 +16,7 @@ func label(
   _ string: String, _ size: CGFloat = 13, _ weight: NSFont.Weight = .regular,
   _ color: NSColor = .ink
 ) -> NSTextField {
-  let view = NSTextField(labelWithString: string)
+  let view = NSTextField(labelWithString: tr(string))
   view.font = .systemFont(ofSize: size, weight: weight)
   view.textColor = color
   return view
@@ -53,13 +53,13 @@ func line() -> NSView {
 }
 
 final class Action: NSButton {
-  var primary = false
+  var primary = false { didSet { needsDisplay = true } }
   var hover = false
   var track: NSTrackingArea?
   init(_ text: String, icon: String = "", primary: Bool = false) {
     super.init(frame: .zero)
     self.primary = primary
-    title = text
+    title = tr(text)
     isBordered = false
     font = .systemFont(ofSize: 13, weight: .medium)
     if !icon.isEmpty {
@@ -97,10 +97,23 @@ final class Action: NSButton {
     NSColor(rgb: bg, alpha: isEnabled ? 1 : 0.55).setFill()
     path.fill()
     let ink: NSColor = isEnabled ? (primary ? .white : .ink) : .muted
-    let text = NSAttributedString(string: title, attributes: [.font: font!, .foregroundColor: ink])
-    let offset: CGFloat = image == nil ? 0 : (title.isEmpty ? 16 : 22)
+    let width = bounds.width - 10
+    let showIcon =
+      image != nil
+      && (title.isEmpty
+        || (title as NSString).size(withAttributes: [.font: font!]).width + 22 <= width)
+    let offset: CGFloat = !showIcon ? 0 : (title.isEmpty ? 16 : 22)
+    var size: CGFloat = 13
+    while size > 10
+      && (title as NSString).size(withAttributes: [
+        .font: NSFont.systemFont(ofSize: size, weight: .medium)
+      ]).width + offset > width
+    { size -= 1 }
+    let text = NSAttributedString(
+      string: title,
+      attributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium), .foregroundColor: ink])
     let start = round((bounds.width - text.size().width - offset) / 2)
-    if let icon = image?.copy() as? NSImage {
+    if showIcon, let icon = image?.copy() as? NSImage {
       let rect = NSRect(x: start, y: bounds.midY - 8, width: 16, height: 16)
       icon.lockFocus()
       ink.setFill()
@@ -180,7 +193,7 @@ final class Stage: NSView {
       ("使用 USB 连接设备，或选择本机 WDA 服务", baseline - 31, 14.0, NSColor(rgb: 0xB0BCDF)),
     ] {
       let s = NSAttributedString(
-        string: text,
+        string: tr(text),
         attributes: [
           .font: NSFont.systemFont(ofSize: size, weight: size > 16 ? .semibold : .regular),
           .foregroundColor: color,

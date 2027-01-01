@@ -7,6 +7,7 @@ import threading
 import uuid
 from time import monotonic
 
+from performance import runtime
 from catalog import validate
 from observe import validate_step
 
@@ -24,7 +25,13 @@ def compare(values):
             verdict = "insufficient_data"
         else:
             verdict = "regression" if new - old > max(100, old * 0.2) else "within_limits"
-        rows.append(dict(before=old, after=new, verdict=verdict))
+        metrics = {}
+        for key in ("cpu_percent", "rss_kib", "wda_roundtrip_ms"):
+            if key in first and key in current:
+                metrics[key] = dict(
+                    before=first[key], after=current[key], delta=current[key] - first[key]
+                )
+        rows.append(dict(before=old, after=new, verdict=verdict, metrics=metrics))
     return dict(comparisons=rows)
 
 
@@ -55,6 +62,7 @@ class Run:
             args_for(step)
         self.stop = threading.Event()
         self.reference = args.get("baseline")
+        self.metrics = args.get("metrics", False)
         self.baseline = dict(
             case=hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest(),
             rounds=self.rounds,
@@ -75,6 +83,8 @@ class Run:
     def execute(self, service, stream, epoch):
         start = monotonic()
         times = []
+        samples = []
+        last_sample = 0
 
         def guard():
             service.authorized(stream, epoch)
@@ -91,22 +101,35 @@ class Run:
                 for i, step in enumerate(self.steps):
                     self.data.update(cycle=cycle + 1, step=i + 1)
                     guard()
+                    if self.metrics and monotonic() - last_sample >= 1 and len(samples) < 600:
+                        samples.append(runtime(stream, self.package))
+                        last_sample = monotonic()
+                        guard()
                     sent = service.gesture(stream, step["action"], args_for(step), guard)
                     self.data["sent"] += 1
                     if "expect" in step:
                         # Ignore frames buffered before the WDA command completed.
-                        limit = monotonic() + 3
-                        while stream.current()[1] <= sent:
-                            if self.stop.wait(0.03) or monotonic() > limit:
-                                raise RuntimeError("No fresh frame")
+                        stream.wait_after(sent, lambda: service.authorized(stream, epoch))
+                        guard()
                         check = stream.check(step["expect"], guard)
                         if not check["matched"]:
                             raise RuntimeError("Assertion failed")
                         times.append(round((monotonic() - sent) * 1000))
-                    if self.stop.wait(step.get("delay_ms", 250) / 1000):
+                    # The default delay spaces gestures; explicit delays also apply after the last.
+                    last = i + 1 == len(self.steps) and cycle + 1 == self.rounds
+                    if self.stop.wait(step.get("delay_ms", 0 if last else 250) / 1000):
                         raise InterruptedError("Stopped")
                 self.data["completed_rounds"] += 1
             guard()
+            if self.metrics:
+                samples.append(runtime(stream, self.package))
+                guard()
+                for key in ("cpu_percent", "rss_kib", "wda_roundtrip_ms"):
+                    vals = [s[key] for s in samples if key in s]
+                    if vals:
+                        self.baseline[key] = statistics.median(vals)
+                self.data["sample_count"] = len(samples)
+                self.data["version"] = samples[-1].get("version")
             self.baseline["response_ms"] = statistics.median(times) if times else None
             verdict = "passed" if times else "unverified"
             if self.reference:
@@ -118,7 +141,18 @@ class Run:
         except InterruptedError as exc:
             self.data.update(state="stopped", error=str(exc))
         except Exception as exc:
-            self.data.update(state="failed", error=str(exc))
+            self.data.update(
+                state="failed",
+                error=str(exc),
+                diagnosis=dict(
+                    step=self.data.get("step"),
+                    round=self.data.get("cycle"),
+                    stream=stream.health(),
+                    reason=str(exc),
+                ),
+            )
+            if str(exc) == "Assertion failed":
+                self.data["diagnosis"]["conditions"] = check["hits"]
         finally:
             self.data["elapsed_ms"] = round((monotonic() - start) * 1000)
             service.writer.release()
@@ -126,7 +160,8 @@ class Run:
 
 def args_for(step):
     args = validate(
-        step["action"], {k: v for k, v in step.items() if k not in ("delay_ms", "expect", "action")}
+        step["action"],
+        {k: v for k, v in step.items() if k not in ("delay_ms", "expect", "action")},
     )
     for axis, size in [("x", "width"), ("y", "height")]:
         if not 0 <= args[axis] < args[size] or not 0 <= args.get("end_" + axis, 0) < args[size]:

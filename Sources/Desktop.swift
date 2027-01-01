@@ -13,10 +13,12 @@ import AppKit
   let info = label("正在检查环境", 12, .regular, .muted)
   let bundle = NSTextField()
   let field = NSTextField()
-  let toggle = Action("开启自动测试", icon: "play.circle")
+  let modes = NSSegmentedControl(
+    labels: ["手动操作", "自动测试", "观看模式"].map(tr), trackingMode: .selectOne, target: nil, action: nil)
   let connectButton = Action("连接设备", icon: "cable.connector", primary: true)
   let tabs = NSSegmentedControl(
-    labels: ["连接", "识别", "自动化", "性能"], trackingMode: .selectOne, target: nil, action: nil)
+    labels: ["连接", "识别", "自动化", "性能", "应用"].map(tr), trackingMode: .selectOne, target: nil,
+    action: nil)
   let setup = NSStackView()
   let inspect = NSStackView()
   let replay = NSStackView()
@@ -24,8 +26,31 @@ import AppKit
   let console = NSStackView()
   let environment = label("检查中", 12, .medium, .accent)
   let prepareButton = Action("准备 WDA", icon: "wrench.and.screwdriver")
+  let apps = NSStackView()
+  let areaNote = label("", 12, .medium, .accent), historyNote = label("", 12, .medium, .muted)
+  let automationNote = label("", 12, .medium, .muted), profileNote = label("", 12, .medium, .muted)
+  let simNote = label("", 12, .medium, .muted), videoNote = label("", 12, .medium, .muted)
+  var shortcuts = [String: Action]()
+  var recording = false, archived = false, bound = false, video = false, local = false
+  var history = false
+  var folds = [NSButton]()
+  let visualRows = NSStackView(), historyRows = NSStackView()
+  var selecting = false {
+    didSet {
+      preview.selecting = selecting
+      if selecting {
+        visualRows.isHidden = false
+        window.makeFirstResponder(preview)
+      }
+    }
+  }
+  var region: [Int]?
+  var conditions: [JSON] = []
+  var generation: UInt32 = 0
+  let rate = NSPopUpButton()
   var last = 0
   var enabled = false
+  var manual = false
   var hasXcode = false
   var polling = false
   var id = ""
@@ -99,44 +124,23 @@ import AppKit
         ]),
       ])
     setup.spacing = 17
-    group(
-      inspect,
-      [
-        stack([
-          button("识别文字", #selector(ocr), "text.viewfinder"),
-          button("控件树", #selector(tree), "list.bullet.indent"),
-          button("图片", #selector(openImage), "photo"), spacer(),
-        ])
-      ])
-    bundle.placeholderString = "目标应用 Bundle ID"
-    field.placeholderString = "发送到已聚焦的输入框"
+    buildPanels()
+    bundle.placeholderString = tr("目标应用 Bundle ID")
+    field.placeholderString = tr("发送到已聚焦的输入框")
     for input in [bundle, field] {
       input.bezelStyle = .roundedBezel
       input.controlSize = .large
     }
-    group(
-      replay,
-      [
-        stack([field, button("发送", #selector(sendText))]),
-        stack([
-          button("录制", #selector(begin), "record.circle"), button("生成用例", #selector(end)),
-          button("回放一次", #selector(play)), spacer(),
-        ]),
-      ])
-    group(
-      performance,
-      [
-        stack([
-          button("采样 15 秒", #selector(profile)), button("授权归档", #selector(archive)),
-          button("追踪 5 秒", #selector(trace)), spacer(),
-        ])
-      ])
     let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 349, height: 100))
     scroll.hasVerticalScroller = true
     output.frame = scroll.contentView.bounds
     scroll.documentView = output
-    output.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-    output.isEditable = false
+    output.maxSize = NSSize(
+      width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+    output.isEditable = true
+    output.isRichText = false
+    output.isAutomaticQuoteSubstitutionEnabled = false
+    output.isAutomaticDashSubstitutionEnabled = false
     output.isVerticallyResizable = true
     output.textContainer?.widthTracksTextView = true
     output.autoresizingMask = [.width]
@@ -147,9 +151,9 @@ import AppKit
     scroll.backgroundColor = output.backgroundColor
     scroll.wantsLayer = true
     scroll.layer?.cornerRadius = 10
-    scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 95).isActive = true
+    scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 58).isActive = true
     scroll.setContentHuggingPriority(.init(1), for: .vertical)
-    output.string = "操作结果将显示在这里。"
+    output.string = ""
     group(
       console,
       [
@@ -158,11 +162,12 @@ import AppKit
           button("导出", #selector(save)),
         ]), scroll,
       ])
-    let jobs = stack([button("停止任务", #selector(stop)), button("查看报告", #selector(report)), spacer()])
+    let jobs = row(shortcut("停止任务", "stop", "stop.circle"), shortcut("查看报告", "report", "doc.text"))
     self.jobs = jobs
     let side = NSStackView()
-    group(side, [tabs, setup, inspect, bundle, replay, performance, jobs, console])
-    side.spacing = 18
+    group(side, [tabs, setup, inspect, bundle, replay, performance, apps, jobs, console])
+    side.spacing = 12
+    console.spacing = 8
     change()
     return side
   }
@@ -175,7 +180,10 @@ import AppKit
     replay.isHidden = index != 2
     performance.isHidden = index != 3
     console.isHidden = index == 0
-    jobs?.isHidden = index < 2
+    apps.isHidden = index != 4
+    jobs?.isHidden = index != 2 && index != 3
+    selecting = false
+    updatePanel()
   }
   var jobs: NSView?
   func reveal() {
@@ -198,14 +206,16 @@ import AppKit
     window.appearance = NSAppearance(named: .aqua)
     window.backgroundColor = NSColor(rgb: 0xF7F8FC)
     device.addItem(withTitle: "localhost")
-    device.lastItem?.title = "本机 WDA · localhost"
+    device.lastItem?.title = tr("本机 WDA · localhost")
     info.lineBreakMode = .byTruncatingTail
     info.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     window.isReleasedWhenClosed = false
     window.minSize = NSSize(width: 1050, height: 705)
-    toggle.target = self
-    toggle.action = #selector(mode)
-    toggle.isEnabled = false
+    modes.selectedSegment = 0
+    modes.toolTip = "手动仅限桌面操作，自动测试允许 Full MCP 和 CLI 控制，观看仅可读屏"
+    modes.target = self
+    modes.action = #selector(mode)
+    modes.isEnabled = false
     connectButton.target = self
     connectButton.action = #selector(switchConnection)
     device.widthAnchor.constraint(equalToConstant: 192).isActive = true
@@ -218,7 +228,7 @@ import AppKit
     let refreshButton = button("", #selector(scan), "arrow.clockwise")
     refreshButton.toolTip = "刷新设备"
     let header = stack([
-      brand, spacer(), device, refreshButton, connectButton, toggle, spacer(),
+      brand, spacer(), device, refreshButton, connectButton, spacer(),
       button("接入 MCP", #selector(config), "chevron.left.forwardslash.chevron.right"),
     ])
     let side = sidebar()
@@ -229,15 +239,35 @@ import AppKit
     panel.layer?.borderWidth = 1
     panel.layer?.borderColor = NSColor.line.cgColor
     panel.addSubview(side)
+    rate.addItems(withTitles: ["10 fps", "20 fps", "30 fps"])
+    rate.selectItem(at: 2)
+    rate.target = self
+    rate.action = #selector(changeRate)
+    rate.toolTip = tr("目标帧率")
     let footer = stack([
-      symbol("info.circle", 13, .muted), info, spacer(),
+      modes, rate, info, spacer(),
+      button("工具", #selector(tools(_:)), "slider.horizontal.3"),
       button("诊断", #selector(diagnose), "waveform.path.ecg"),
-      label("v0.2.0", 12, .medium, .muted),
+      label("v1.0.0", 12, .medium, .muted),
     ])
     preview.imageScaling = .scaleProportionallyUpOrDown
+    preview.cancelSelection = { [weak self] in
+      self?.selecting = false
+      self?.updatePanel()
+    }
     preview.gesture = { [weak self] args in
-      guard let self, self.enabled else { return }
-      self.call(args["end_x"] == nil ? "tap" : "swipe", args)
+      guard let self else { return }
+      if selecting {
+        guard let x = args["x"] as? Int, let y = args["y"] as? Int else { return }
+        let endX = args["end_x"] as? Int ?? x
+        let endY = args["end_y"] as? Int ?? y
+        region = [min(x, endX), min(y, endY), abs(endX - x) + 1, abs(endY - y) + 1]
+        preview.selection = region
+        selecting = false
+        updatePanel()
+        return
+      }
+      self.input(args["end_x"] == nil ? "tap" : "swipe", args)
     }
     stage.addSubview(preview)
     let root = window.contentView!
@@ -259,7 +289,7 @@ import AppKit
       preview.topAnchor.constraint(equalTo: stage.topAnchor, constant: 6),
       preview.trailingAnchor.constraint(equalTo: stage.trailingAnchor, constant: -6),
       preview.bottomAnchor.constraint(equalTo: stage.bottomAnchor, constant: -6),
-      panel.widthAnchor.constraint(equalToConstant: 389),
+      panel.widthAnchor.constraint(equalToConstant: 414),
       panel.leadingAnchor.constraint(equalTo: stage.trailingAnchor, constant: 18),
       panel.trailingAnchor.constraint(equalTo: header.trailingAnchor),
       panel.topAnchor.constraint(equalTo: stage.topAnchor),
@@ -281,10 +311,31 @@ import AppKit
         tabs.selectedSegment = n
         change()
       }
-      prepareButton.title = "获取 Xcode"
-      environment.stringValue = "未安装 Xcode"
-      info.stringValue = "未检测到完整 Xcode · 可打开图片或连接已有 WDA"
+      if tabs.selectedSegment > 0,
+        let data = try? Data(contentsOf: URL(fileURLWithPath: "build/01-ready.png"))
+      {
+        display([
+          "connected": true, "mode": "manual", "image": data.base64EncodedString(),
+          "serial": "localhost", "health": ["source": "MJPEG", "fps": 9.3],
+        ])
+      } else {
+        prepareButton.title = tr("获取 Xcode")
+        environment.stringValue = tr("未安装 Xcode")
+        info.stringValue = "未检测到完整 Xcode · 可打开图片或连接已有 WDA"
+      }
+      if ProcessInfo.processInfo.environment["COMPACT"] == "1" {
+        window.setContentSize(NSSize(width: 1050, height: 677))
+      }
+      if ProcessInfo.processInfo.environment["EXPANDED"] == "1" {
+        historyRows.isHidden = false
+        refreshArrows()
+      }
       root.layoutSubtreeIfNeeded()
+      precondition(
+        side.frame.maxY <= panel.bounds.maxY + 1 && side.frame.minY >= -1, "Panel overflow")
+      #if PANEL_TEST
+        if tabs.selectedSegment == 1 { checkSidebar() }
+      #endif
       guard let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { exit(2) }
       root.cacheDisplay(in: root.bounds, to: rep)
       let bitmap = NSBitmapImageRep(
@@ -306,6 +357,12 @@ import AppKit
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
       do {
+        bridge.frames.present = { [weak self] packet, cg in
+          guard let self, self.polling, self.generation == packet.generation,
+            packet.sequence > self.last
+          else { return }
+          self.present(NSBitmapImageRep(cgImage: cg), sequence: Int(packet.sequence))
+        }
         try bridge.start()
         scan()
       } catch {
@@ -313,7 +370,7 @@ import AppKit
         output.string = error.localizedDescription
       }
       timer = Timer.scheduledTimer(
-        timeInterval: 0.08, target: self, selector: #selector(refresh), userInfo: nil, repeats: true
+        timeInterval: 0.35, target: self, selector: #selector(refresh), userInfo: nil, repeats: true
       )
     #endif
   }
@@ -329,10 +386,10 @@ import AppKit
   }
   func confirm(_ title: String, _ body: String) -> Bool {
     let alert = NSAlert()
-    alert.messageText = title
-    alert.informativeText = body
-    alert.addButton(withTitle: "继续")
-    alert.addButton(withTitle: "取消")
+    alert.messageText = tr(title)
+    alert.informativeText = tr(body)
+    alert.addButton(withTitle: tr("继续"))
+    alert.addButton(withTitle: tr("取消"))
     return alert.runModal() == .alertFirstButtonReturn
   }
   @objc func scan() {
@@ -343,17 +400,17 @@ import AppKit
       }
       let selection = device.titleOfSelectedItem
       device.removeAllItems()
-      device.addItems(withTitles: (r["devices"] as? [String] ?? []) + ["本机 WDA · localhost"])
+      device.addItems(withTitles: (r["devices"] as? [String] ?? []) + [tr("本机 WDA · localhost")])
       if connected, let selection { device.selectItem(withTitle: selection) }
       let teams = r["teams"] as? [String] ?? []
       team.removeAllItems()
       team.addItems(withObjectValues: teams)
       if teams.count == 1 { team.stringValue = teams[0] }
       hasXcode = r["xcode"] as? Bool ?? false
-      environment.stringValue = hasXcode ? "已找到 Xcode" : "未安装 Xcode"
-      prepareButton.title = hasXcode ? "准备 WDA" : "获取 Xcode"
+      environment.stringValue = hasXcode ? tr("已找到 Xcode") : tr("未安装 Xcode")
+      prepareButton.title = hasXcode ? tr("准备 WDA") : tr("获取 Xcode")
       team.isHidden = !hasXcode || teams.count == 1
-      info.stringValue = hasXcode ? "已检测到 Xcode" : "未检测到完整 Xcode · 可打开图片或连接已有 WDA"
+      info.stringValue = hasXcode ? tr("已检测到 Xcode") : "未检测到完整 Xcode · 可打开图片或连接已有 WDA"
     }
   }
   @objc func prepare() {
@@ -379,26 +436,54 @@ import AppKit
   }
   @objc func connect() {
     guard let serial = device.titleOfSelectedItem else { return }
+    generation &+= 1
     last = 0
     preview.image = nil
     enabled = false
     polling = true
     bridge.send(
-      ["cmd": "connect", "serial": serial.hasSuffix("localhost") ? "localhost" : serial],
+      [
+        "cmd": "connect", "generation": generation,
+        "serial": serial.hasSuffix("localhost") ? "localhost" : serial,
+      ],
       done: display)
   }
   @objc func disconnect() {
     polling = false
     enabled = false
     preview.image = nil
-    toggle.isEnabled = false
+    modes.isEnabled = false
     bridge.send(["cmd": "disconnect"], done: display)
   }
   @objc func mode() {
-    if enabled || confirm("开启 15 分钟自动测试？", "本机完整 MCP、CLI 和画面操作将能点击、滑动、输入及回放。请只在可信测试环境使用。") {
-      bridge.send(["cmd": enabled ? "revoke" : "enable"], done: display)
+    let selected = modes.selectedSegment
+    let previous = enabled ? 1 : (manual ? 0 : 2)
+    modes.selectedSegment = previous
+    guard connected, selected != previous, (0...2).contains(selected) else { return }
+    if selected == 1 && !confirm("开启 15 分钟自动测试？", "完整 MCP 和 CLI 将能点击、滑动、输入及回放。切换到手动操作或观看模式即可撤销。") {
+      return
+    }
+    preview.origin = nil
+    selecting = false
+    bridge.send(["cmd": ["manual", "enable", "revoke"][selected]], done: display)
+  }
+  func input(_ name: String, _ args: JSON) {
+    guard connected, manual || enabled else {
+      output.string = "请先连接设备并选择手动操作或自动测试。"
+      return
+    }
+    bridge.send(["cmd": "input", "name": name, "args": args]) { [self] result in
+      if let error = result["error"] as? String { output.string = error }
     }
   }
+  @objc func changeRate() {
+    rate.isEnabled = false
+    bridge.send(["cmd": "fps", "fps": 10 * (rate.indexOfSelectedItem + 1)]) { [self] r in
+      rate.isEnabled = true
+      display(r)
+    }
+  }
+
   @objc func refresh() {
     guard polling else { return }
     bridge.send(["cmd": "frame", "last": last], preview: true, done: display)
@@ -417,16 +502,40 @@ import AppKit
       output.string = error
       return
     }
+    if let target = r["target_fps"] as? Int, rate.indexOfSelectedItem != target / 10 - 1 {
+      rate.selectItem(at: target / 10 - 1)
+    }
+    let previous = [history, recording, archived, bound, video, local, connected, enabled, manual]
+    history = r["history"] as? Bool == true
+    recording = r["recording"] as? Bool == true
+    archived = r["archive"] as? Bool == true
+    bound = r["simulator_bound"] as? Bool == true
+    video = r["video"] as? Bool == true
+    local = r["serial"] as? String == "localhost"
     let live = r["connected"] as? Bool == true
     if live && !connected { reveal() }
     connected = live
-    let nextTitle = live ? "断开连接" : "连接设备"
+    let nextTitle = tr(live ? "断开连接" : "连接设备")
     if connectButton.title != nextTitle { connectButton.title = nextTitle }
     stage.empty = !live
     enabled = live && r["mode"] as? String == "test"
-    toggle.title = enabled ? "切回观看模式" : "开启自动测试"
-    toggle.isEnabled = live
+    manual = live && r["mode"] as? String == "manual"
+    modes.selectedSegment = !live || manual ? 0 : (enabled ? 1 : 2)
+    if history && !previous[0] {
+      historyRows.isHidden = false
+      refreshArrows()
+    }
+    if !enabled { id = "" }
+    defer {
+      if previous != [
+        history, recording, archived, bound, video, local, connected, enabled, manual,
+      ] {
+        updatePanel()
+      }
+    }
+    modes.isEnabled = live
     device.isEnabled = !live
+    rate.isEnabled = !live || manual || enabled
     let health = r["health"] as? JSON ?? [:]
     let source = health["source"] as? String ?? ""
     let fps = health["fps"] as? Double ?? 0
@@ -435,24 +544,43 @@ import AppKit
     let error = health["error"] as? String ?? ""
     info.stringValue =
       live
-      ? "\(enabled ? "自动测试":"观看模式") · \(source) · \(String(format:"%.1f",fps)) fps\(notice)"
+      ? "\(tr(enabled ? "自动测试" : (manual ? "手动操作" : "观看模式"))) · \(source) · \(String(format:"%.1f",fps)) fps\(notice)"
       : [setup, error].filter { !$0.isEmpty }.first ?? "尚未收到画面"
-    if !live { preview.image = nil }
+    if !live {
+      preview.image = nil
+      preview.selection = nil
+      region = nil
+      conditions = []
+      selecting = false
+    }
     if let encoded = r["image"] as? String, let data = Data(base64Encoded: encoded),
       let frame = NSBitmapImageRep(data: data)
     {
-      let size = NSSize(width: frame.pixelsWide, height: frame.pixelsHigh)
-      frame.size = size
-      let image = NSImage(size: size)
-      image.addRepresentation(frame)
-      preview.image = image
-      last = r["seq"] as? Int ?? 0
+      present(frame, sequence: r["seq"] as? Int ?? 0)
     }
+  }
+
+  func present(_ frame: NSBitmapImageRep, sequence: Int) {
+    stage.empty = false
+    let size = NSSize(width: frame.pixelsWide, height: frame.pixelsHigh)
+    frame.size = size
+    let image = NSImage(size: size)
+    image.addRepresentation(frame)
+    if preview.image?.size != size {
+      preview.selection = nil
+      region = nil
+      updatePanel()
+    }
+    preview.image = image
+    last = sequence
   }
   func call(_ name: String, _ args: JSON = [:]) {
     bridge.send(["cmd": "call", "name": name, "args": args]) { [self] result in
-      if let run = result["run_id"] as? String { id = run }
-      if name == "ocr", let lines = result["lines"] as? [JSON] {
+      if let run = result["run_id"] as? String {
+        id = run
+        updatePanel()
+      }
+      if name == "ocr" || name == "timeline", let lines = result["lines"] as? [JSON] {
         reveal()
         output.string = lines.compactMap { $0["text"] as? String }.joined(separator: "\n")
         if output.string.isEmpty { output.string = "没有识别到文字" }
@@ -476,7 +604,8 @@ import AppKit
   @objc func profile() { call("profile_start", ["package": bundle.stringValue]) }
   @objc func archive() {
     if confirm(
-      "允许本次自动测试保存性能报告和追踪？", "本机客户端可通过 Xcode 对前台进程采集短时 Time Profiler 追踪。报告可能含进程及设备信息。切回观看模式撤销授权。")
+      "允许本次自动测试保存性能报告和追踪？",
+      "允许已绑定模拟器录屏、读取应用日志与崩溃摘要。本机客户端可通过 Xcode 对前台进程采集短时 Time Profiler 追踪。报告可能含进程及设备信息。退出自动测试即撤销授权。")
     {
       bridge.send(["cmd": "archive"], done: display)
     }
@@ -489,8 +618,8 @@ import AppKit
   @objc func report() { call("profile_report", ["run_id": id]) }
   @objc func stop() { call("profile_stop", ["run_id": id]) }
   @objc func sendText() {
-    guard enabled else { return }
-    call("send_text", ["text": field.stringValue])
+    guard connected, manual || enabled, !field.stringValue.isEmpty else { return }
+    input("send_text", ["text": field.stringValue])
     field.stringValue = ""
   }
   @objc func play() {
@@ -501,7 +630,7 @@ import AppKit
       return
     }
     if confirm("回放一次", "请核对右侧用例。将对 \(package) 发送 \(steps.count) 步操作。") {
-      call("regression_start", ["plan": plan, "confirm": true])
+      call("regression_start", ["plan": plan, "confirm": true, "metrics": true])
     }
   }
   @objc func save() {
@@ -516,7 +645,7 @@ import AppKit
   @objc func openImage() {
     guard !enabled else {
       reveal()
-      output.string = "请先切回观看模式。"
+      output.string = "请先退出自动测试。"
       return
     }
     let panel = NSOpenPanel()

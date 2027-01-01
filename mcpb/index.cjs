@@ -11,7 +11,9 @@ const path = join(homedir(), 'Library/Application Support/iOSMirrorCopilot/main.
 function readFrameData(name, args) {
   return new Promise((resolve, reject) => {
     if (!names.has(name)) return reject(Error('Tool unavailable in Lite'));
-    const socket = createConnection(path);
+    const id = args?.window_id ?? 'main';
+    if (typeof id !== 'string' || !/^(main|w[0-9a-f]{8})$/.test(id)) return reject(Error('Invalid window'));
+    const socket = createConnection(path.replace(/main[.]sock$/, id + '.sock'));
     const chunks = [];
     socket.setTimeout(45000, () => socket.destroy(Error('Desktop timed out')));
     socket.on('error', error => reject(error.code === 'ENOENT'
@@ -45,7 +47,7 @@ async function request({method,params = {}}) {
       try {
         const reply = await readFrameData(params.name,params.arguments || {});
         const content = [];
-        if (params.name === 'mirror_screenshot') {
+        if (['mirror_screenshot','mirror_timeline'].includes(params.name) && reply.data) {
           content.push({type:'image',mimeType:reply.mimeType,data:reply.data});
           delete reply.data;
         }

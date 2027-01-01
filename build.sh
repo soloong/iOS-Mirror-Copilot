@@ -8,12 +8,12 @@ cat >"$app/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>ios-copilot</string>
 <key>CFBundleIdentifier</key><string>io.github.soloong.iosmirrorcopilot</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
-swiftc -swift-version 5 Sources/*.swift -o "$app/MacOS/ios-copilot"
+swiftc -O -swift-version 5 Sources/*.swift -o "$app/MacOS/ios-copilot"
 r="$app/Resources"
 mkdir -p "$r/Service"
 cp LICENSE THIRD_PARTY.md "$r/"

@@ -1,5 +1,7 @@
 """Bounded frame storage. Sampling timestamps use only the Mac monotonic clock."""
 
+from vision import History, analyze
+from catalog import validate
 import http.client
 import json
 import os
@@ -11,10 +13,33 @@ from collections import deque
 from time import monotonic, sleep
 
 
+def frame_dimensions(header):
+    """Read WDA's PNG IHDR or JPEG SOF. Skip metadata without decoding pixels."""
+    if header[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" and len(header) >= 24:
+        return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+    if header[:2] != b"\xff\xd8":
+        return None
+    pos = 2
+    while pos + 9 <= len(header) and header[pos] == 255:
+        marker = header[pos + 1]
+        length = int.from_bytes(header[pos + 2:pos + 4], "big")
+        if length < 2 or marker == 0xDA:
+            break
+        if marker in (0xC0, 0xC1, 0xC2) and length >= 8:
+            height = int.from_bytes(header[pos + 5:pos + 7], "big")
+            width = int.from_bytes(header[pos + 7:pos + 9], "big")
+            return width, height
+        pos += length + 2
+    return None
+
+
 class Stream:
     def __init__(self, driver):
         self.driver = driver
         self.frame = None
+        self.updated = threading.Event()
+        self.fresh = threading.Condition()
+        self.history = History()
         self.count = 0
         self.arrivals = deque(maxlen=90)
         self.closed = False
@@ -23,6 +48,7 @@ class Stream:
         self.stream_error = ""
         self.ocr_lock = threading.Lock()
         self.cache = None
+        self.last_size = None
         self.started = monotonic()
 
     def run(self):
@@ -38,7 +64,12 @@ class Stream:
                         self.source = "MJPEG"
                         self.stream_error = ""
                         self.publish(image)
-                except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
+                except (
+                    OSError,
+                    ValueError,
+                    EOFError,
+                    http.client.HTTPException,
+                ) as exc:
                     self.stream_error = f"{type(exc).__name__}: {exc}"
                 if self.closed:
                     return
@@ -48,9 +79,23 @@ class Stream:
                         return
                     self.publish(self.driver.screenshot())
                     sleep(0.25)
+            # Reprobe MJPEG without retrying a gesture or creating a new session.
             while not self.closed:
-                self.publish(self.driver.screenshot())
-                sleep(0.25)
+                for _ in range(40):
+                    if self.closed:
+                        return
+                    self.publish(self.driver.screenshot())
+                    sleep(0.25)
+                try:
+                    for image in self.driver.frames():
+                        if self.closed:
+                            return
+                        self.stream_error = ""
+                        self.source = "MJPEG"
+                        self.publish(image)
+                except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
+                    self.stream_error = str(exc)
+                    self.source = "screenshot"
         except Exception as exc:
             self.error = str(exc)
             self.closed = True
@@ -59,7 +104,24 @@ class Stream:
         self.count += 1
         now = monotonic()
         self.arrivals.append(now)
-        self.frame = (self.count, now, image)
+        with self.fresh:
+            self.frame = (self.count, now, image)
+            self.fresh.notify_all()
+        self.updated.set()
+        self.history.push(self.frame)
+
+    def wait_after(self, timestamp, guard, timeout=3):
+        # Independent of the desktop's frame event, which the video sender clears.
+        deadline = monotonic() + timeout
+        while True:
+            guard()
+            with self.fresh:
+                if self.current()[1] > timestamp:
+                    return
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise RuntimeError("No fresh frame")
+                self.fresh.wait(min(remaining, 0.1))
 
     def current(self):
         if self.closed or not self.frame or monotonic() - self.frame[1] > 3:
@@ -80,6 +142,16 @@ class Stream:
         )
 
     def read(self, mode="ocr"):
+        if mode == "size":
+            seq, _, image = self.current()
+            cached = self.last_size
+            if cached and cached[0] == seq:
+                return cached[1].copy()
+            dimensions = frame_dimensions(memoryview(image)[:65536])
+            if dimensions and all(dimensions):
+                result = dict(width=dimensions[0], height=dimensions[1])
+                self.last_size = (seq, result)
+                return result.copy()
         with self.ocr_lock:
             seq, _, image = self.current()
             if self.cache and self.cache[:2] == (seq, mode):
@@ -101,20 +173,42 @@ class Stream:
                 nodes.append(info)
         return nodes[:1000]
 
-    def check(self, step, guard):
+    def check(self, step, guard, since=None):
         validate_step(step)
         start = monotonic()
         deadline = start + step.get("timeout_ms", 3000) / 1000
+        # Only positive image assertions can use early frames. Absence and UI
+        # hierarchy checks must reflect the live app after the command returned.
+        early = []
+        if since is not None and all(
+            "ui" not in c and not c.get("absent") for c in step["conditions"]
+        ):
+            with self.history.lock:
+                early = [f for f in self.history.frames if f[1] >= since][:4]
         while True:
             guard()
+            frame = early.pop(0) if early else self.current()
             texts = nodes = None
             hits = []
             for condition in step["conditions"]:
+                if "vision" in condition:
+                    spec = condition["vision"]
+                    op = spec["tool"]
+                    ref = None if op == "find_color" else self.history.reference(spec)
+                    hits.append(
+                        analyze(frame, op, spec, ref)["matched"] != condition.get("absent", False)
+                    )
+                    continue
                 if "ocr" in condition:
                     if texts is None:
-                        texts = self.read()["lines"]
+                        texts = {}
+                    key = tuple(condition.get("region", []))
+                    if key not in texts:
+                        texts[key] = analyze(frame, "ocr", condition)["lines"]
                     values = [
-                        r["text"] for r in texts if r["confidence"] >= condition.get("min_score", 0)
+                        r["text"]
+                        for r in texts[key]
+                        if r["confidence"] >= condition.get("min_score", 0)
                     ]
                     target = condition["ocr"]
                 else:
@@ -134,11 +228,17 @@ class Stream:
                     matched=matched and now <= deadline,
                     elapsed_ms=round((now - start) * 1000),
                     hits=hits,
+                    frame_id=frame[0],
                 )
+            if early:
+                continue
             sleep(min(step.get("interval_ms", 200) / 1000, deadline - now))
             if monotonic() >= deadline:
                 return dict(
-                    matched=False, elapsed_ms=round((monotonic() - start) * 1000), hits=hits
+                    matched=False,
+                    elapsed_ms=round((monotonic() - start) * 1000),
+                    hits=hits,
+                    frame_id=frame[0],
                 )
 
 
@@ -164,9 +264,24 @@ def validate_step(step):
     ):
         raise ValueError("Invalid conditions")
     for c in checks:
+        if isinstance(c, dict) and "vision" in c:
+            spec = c["vision"]
+            if (
+                c.keys() - {"vision", "absent"}
+                or type(c.get("absent", False)) != bool
+                or not isinstance(spec, dict)
+                or spec.get("tool") not in ("find_color", "find_image", "compare")
+            ):
+                raise ValueError("Invalid visual assertion")
+            validate(spec["tool"], {k: v for k, v in spec.items() if k != "tool"})
+            continue
+        if isinstance(c, dict) and "region" in c:
+            if "ocr" not in c:
+                raise ValueError("Regions require OCR")
+            validate("ocr", dict(region=c["region"]))
         if (
             not isinstance(c, dict)
-            or c.keys() - {"ocr", "ui", "absent", "exact", "min_score"}
+            or c.keys() - {"ocr", "ui", "region", "absent", "exact", "min_score"}
             or len(c.keys() & {"ocr", "ui"}) != 1
         ):
             raise ValueError("Expected ocr or ui")

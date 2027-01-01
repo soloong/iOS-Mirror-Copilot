@@ -53,6 +53,8 @@ def devices():
 
 class Connection(http.client.HTTPConnection):
     def __init__(self, usb, port=8100):
+        if usb is None:
+            port += int(os.environ.get("MIRROR_TEST_PORT_OFFSET", "0"))
         super().__init__("127.0.0.1", port, timeout=6)
         self.usb = usb
 
@@ -68,6 +70,9 @@ class Driver:
         self.serial = serial
         self.usb = None if serial == "localhost" else devices()[serial]
         self.session = None
+        self.simulator_taps = False
+        self.original_fps = None
+        self.requested_fps = 10
 
     def request(self, path, body=None, method=None):
         link = Connection(self.usb)
@@ -98,12 +103,32 @@ class Driver:
                 self.session = result.get("sessionId") or value.get("sessionId")
             return value
         except TimeoutError as exc:
-            raise TimeoutError(f"WDA {path.split('/')[-1]} timed out after {link.timeout}s") from exc
+            raise TimeoutError(
+                f"WDA {path.split('/')[-1]} timed out after {link.timeout}s"
+            ) from exc
         finally:
             link.close()
 
+    def set_fps(self, fps):
+        # Only update the session created by this driver. Leave image quality and size alone.
+        if not self.session or fps not in (10, 20, 30):
+            raise ValueError("Expected an active session and 10, 20 or 30 fps")
+        path = "/session/" + self.session + "/appium/settings"
+        if self.original_fps is None:
+            self.original_fps = int(self.request(path)["mjpegServerFramerate"])
+        self.request(path, {"settings": {"mjpegServerFramerate": fps}})
+        self.requested_fps = fps
+
     def close(self):
         if self.session:
+            if self.original_fps is not None:
+                try:
+                    self.request(
+                        "/session/" + self.session + "/appium/settings",
+                        {"settings": {"mjpegServerFramerate": self.original_fps}},
+                    )
+                except Exception:
+                    pass
             try:
                 self.request("/session/" + self.session, method="DELETE")
             except Exception:
@@ -115,12 +140,20 @@ class Driver:
         status = self.request("/status")
         if self.session != status.get("sessionId"):
             self.session = None
-        if not self.session:
+            self.original_fps = None
+            self.requested_fps = 10
+        creating = not self.session
+        if creating:
             if status.get("sessionId"):
                 raise RuntimeError("WDA session is in use")
             self.request("/session", {"capabilities": {"alwaysMatch": {}}})
         if not re.fullmatch("[a-zA-Z0-9-]+", self.session or ""):
             raise RuntimeError("Missing WDA session")
+
+        if creating:
+            self.simulator_taps = self.usb is None and bool(
+                (status.get("ios") or {}).get("simulatorVersion")
+            )
 
     def frames(self):
         link = Connection(self.usb, 9100)
@@ -184,11 +217,37 @@ class Driver:
                 route = "touchAndHold"
                 payload["duration"] = duration
         guard()
-        self.request("/session/" + self.session + "/wda/" + route, payload)
+        from time import monotonic
+
+        self.dispatch_time = monotonic()
+        path = "/session/" + self.session
+        if route == "tap" and self.simulator_taps:
+            # WDA synthesizes an XCTest touch directly, without XCUIElement.tap's
+            # settling delay. Keep fractional viewport points until synthesis.
+            events = [
+                dict(type="pointerMove", origin="viewport", duration=0, **payload),
+                dict(type="pointerDown", button=0),
+                dict(type="pause", duration=8),
+                dict(type="pointerUp", button=0),
+            ]
+            finger = dict(
+                type="pointer", id="finger", parameters={"pointerType": "touch"}, actions=events
+            )
+            try:
+                self.request(path + "/actions", {"actions": [finger]})
+            except Exception:
+                # Never repeat an uncertain gesture. Use classic taps from the next input.
+                self.simulator_taps = False
+                raise
+        else:
+            self.request(path + "/wda/" + route, payload)
 
 
 def xcode():
-    candidates = [os.environ.get("DEVELOPER_DIR", ""), "/Applications/Xcode.app/Contents/Developer"]
+    candidates = [
+        os.environ.get("DEVELOPER_DIR", ""),
+        "/Applications/Xcode.app/Contents/Developer",
+    ]
     candidates.extend(str(p) for p in Path("/Applications").glob("Xcode*.app/Contents/Developer"))
     return next((p for p in candidates if p and (Path(p) / "usr/bin/xcodebuild").exists()), None)
 
@@ -196,7 +255,14 @@ def xcode():
 def teams():
     # Certificate common names can end in a personal ID. Use the team's OU.
     pem = subprocess.run(
-        ["/usr/bin/security", "find-certificate", "-a", "-c", "Apple Development", "-p"],
+        [
+            "/usr/bin/security",
+            "find-certificate",
+            "-a",
+            "-c",
+            "Apple Development",
+            "-p",
+        ],
         capture_output=True,
         timeout=5,
     ).stdout
@@ -225,9 +291,17 @@ def teams():
 def launch(serial, team, folder):
     if not xcode():
         raise ValueError("请安装完整 Xcode 并首次打开，登录 Apple 账号。已有 WDA 可直接连接。")
-    if not re.fullmatch("[A-Fa-f0-9-]{12,50}", serial) or serial not in devices():
+    if team == "sim":
+        from simulator import available
+
+        if serial not in [d["udid"] for d in available() if d["state"] == "Booted"]:
+            raise ValueError("Select a booted iOS simulator")
+        for port in (8100, 9100):
+            with socket.socket() as check:
+                check.bind(("127.0.0.1", port))
+    elif not re.fullmatch("[A-Fa-f0-9-]{12,50}", serial) or serial not in devices():
         raise ValueError("请选择已信任的 USB 真机")
-    if not re.fullmatch("[A-Z0-9]{10}", team):
+    if team != "sim" and not re.fullmatch("[A-Z0-9]{10}", team):
         raise ValueError("请在 Xcode 的 Accounts 中添加 Apple 账号，选择开发团队或填写 Team ID")
     import hashlib
     import tarfile
@@ -246,7 +320,8 @@ def launch(serial, team, folder):
     original = config.read_text()
     config.write_text(
         original.replace(
-            "com.facebook.WebDriverAgentRunner;", f"io.github.soloong.wda.{team.lower()};"
+            "com.facebook.WebDriverAgentRunner;",
+            f"io.github.soloong.wda.{team.lower()};",
         )
     )
     args = [
@@ -268,6 +343,12 @@ def launch(serial, team, folder):
         "MJPEG_SERVER_PORT=9100",
         "test",
     ]
+    if team == "sim":
+        args[args.index("-allowProvisioningUpdates") : args.index("USE_IP=127.0.0.1")] = [
+            "-parallel-testing-enabled",
+            "NO",
+            "GCC_TREAT_WARNINGS_AS_ERRORS=NO",
+        ]
     with (folder / "setup.log").open("w") as log:
         return subprocess.Popen(
             args,

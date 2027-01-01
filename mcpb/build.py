@@ -11,7 +11,7 @@ sys.path.insert(0, str(root / "Service"))
 from catalog import TOOLS, VERSION, WRITES
 
 lite = """capabilities status windows devices stream_health diagnose ocr inspect
-screenshot ui_state find_text wait_text wait_visual run_case regression_compare""".split()
+screenshot ui_state find_text wait_text wait_visual run_case regression_compare find_color find_image compare observe response timeline simulators""".split()
 if set(lite) != TOOLS.keys() - WRITES:
     raise ValueError("Review Lite permissions before updating the bundle")
 catalog = dict(version=VERSION, tools=[TOOLS[k] for k in lite])

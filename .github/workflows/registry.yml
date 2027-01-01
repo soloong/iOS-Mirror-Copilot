@@ -1,17 +1,18 @@
 name: Publish verified Lite MCPB
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
-  publish:
-    if: github.repository == 'soloong/iOS-Mirror-Copilot' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+  desktop:
+    if: github.repository == 'soloong/iOS-Mirror-Copilot' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    runs-on: macos-15
     timeout-minutes: 12
     permissions:
       actions: read
       contents: write
-      id-token: write
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -20,19 +21,45 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run list --workflow iphone.yml --commit "$GITHUB_SHA" --event push --status success --json headSha --jq '.[].headSha' | grep -Fx "$GITHUB_SHA"
+          version=$(jq -r .version server.json)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          gh run list --branch main --workflow iphone.yml --commit "$GITHUB_SHA" --event push --status success --json headSha --jq '.[].headSha' | grep -Fx "$GITHUB_SHA"
           python3 -B mcpb/build.py
           python3 Tests/lite.py
+      - name: Build Apple silicon desktop
+        run: |
+          test "$(uname -m)" = arm64
+          bash build.sh
+          cd build
+          ditto -c -k --keepParent --norsrc 'Mirror Copilot for iOS.app' "iOS-Mirror-Copilot-$(jq -r .version ../server.json)-macOS-arm64.zip"
       - name: Publish and verify the read-only package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -r .version server.json)
           package="build/ios-mirror-copilot-$version.mcpb"
+          desktop="build/iOS-Mirror-Copilot-$version-macOS-arm64.zip"
           if ! gh release view "v$version" >/dev/null 2>&1; then
-            gh release create "v$version" --target "$GITHUB_SHA" --title "Mirror Copilot for iOS $version · Lite MCPB" \
-              --notes 'Read-only MCP extension for macOS. Build and open the desktop app first, connect an iPhone or iPad, then load this extension in an MCPB client with Node.js 18+. See the [setup guide](https://github.com/soloong/iOS-Mirror-Copilot#connect-an-ai-agent). This attachment is the MCP connector only.' "$package"
+            gh release create "v$version" --target "$GITHUB_SHA" --title "Mirror Copilot for iOS $version" \
+              --notes-file docs/release.md "$package" "$desktop"
           fi
+          gh release download "v$version" -p "$(basename "$desktop")" -D "$RUNNER_TEMP"
+          unzip -tq "$RUNNER_TEMP/$(basename "$desktop")"
+  publish:
+    needs: desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Verify public Lite attachment
+        run: |
+          python3 -B mcpb/build.py
+          package="build/ios-mirror-copilot-$(jq -r .version server.json).mcpb"
           curl -fsSL --retry 5 --retry-all-errors "$(jq -r '.packages[0].identifier' server.json)" -o "$RUNNER_TEMP/remote.mcpb"
           cmp "$package" "$RUNNER_TEMP/remote.mcpb"
       - name: Register via GitHub OIDC

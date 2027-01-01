@@ -17,7 +17,7 @@ def call(name, args):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(45)
         try:
-            sock.connect(SOCKET)
+            sock.connect(str(Path(SOCKET).with_name(args.get("window_id", "main") + ".sock")))
         except OSError:
             raise RuntimeError("Start Mirror Copilot for iOS first")
         sock.sendall(json.dumps(dict(name=name, args=args)).encode() + b"\n")
@@ -54,7 +54,7 @@ def mcp(request, lite):
         if lite and name == "capabilities":
             result["tools"] = [t["name"] for t in catalog.values()]
         content = []
-        if name == "screenshot":
+        if name in ("screenshot", "timeline") and "data" in result:
             content.append(dict(type="image", mimeType=result["mimeType"], data=result.pop("data")))
         content.append(dict(type="text", text=json.dumps(result, ensure_ascii=False)))
         return dict(content=content, isError=False)
@@ -101,6 +101,7 @@ def cli():
         "stream-health",
     ):
         sub.add_parser(cmd)
+    sub.choices["ocr"].add_argument("--region", nargs=4, type=int)
     sub.add_parser("ui-state").add_argument("--contains")
     for cmd in ("find", "wait-text", "click-text", "send-text"):
         p = sub.add_parser(cmd)
@@ -120,6 +121,7 @@ def cli():
     sub.add_parser("run-case").add_argument("file", type=Path)
     replay = sub.add_parser("regression-start")
     replay.add_argument("file", type=Path)
+    replay.add_argument("--metrics", action="store_true")
     replay.add_argument("--rounds", type=int, default=1)
     replay.add_argument("--confirm", action="store_true", required=True)
     replay.add_argument("--baseline", type=Path)
@@ -139,6 +141,16 @@ def cli():
     raw.add_argument("tool")
     raw.add_argument("arguments", nargs="?", default="{}")
     raw.add_argument("-o", "--output", type=Path)
+    # Keep the typed shortcuts and expose every remaining catalog tool by name.
+    aliases = {}
+    for key, entry in TOOLS.items():
+        alias = key.replace("_", "-")
+        if alias in sub.choices:
+            continue
+        aliases[alias] = key
+        command = sub.add_parser(alias, help=entry["description"])
+        command.add_argument("arguments", nargs="?", default="{}", help="JSON object")
+        command.add_argument("-o", "--output", type=Path)
     for p in sub.choices.values():
         p.add_argument("--json", action="store_true")
     a = {k: v for k, v in vars(parser.parse_args()).items() if v is not None}
@@ -149,13 +161,16 @@ def cli():
         return list(TOOLS.values())
     window = a.pop("window")
     device = a.pop("device", None)
-    if device and device != call("status", {})["serial"]:
+    if device and device != call("status", {"window_id": window})["serial"]:
         raise ValueError("Device does not match current window")
     a.pop("json")
     out = a.pop("output", None)
     if out and out.exists():
         raise FileExistsError(out)
     name = cmd.replace("-", "_") if cmd != "find" else "find_text"
+    if cmd in aliases:
+        name = aliases[cmd]
+        a = json.loads(a["arguments"])
     if cmd == "call":
         name = a["tool"].removeprefix("mirror_")
         a = json.loads(a["arguments"])
@@ -169,7 +184,7 @@ def cli():
     if cmd == "regression-compare":
         a = dict(baselines=[d.get("baseline", d) for d in map(load, a["reports"])])
     result = call(name, dict(a, window_id=window))
-    if name == "screenshot":
+    if name in ("screenshot", "timeline") and "data" in result:
         out = out or Path("screen." + ("png" if result["mimeType"] == "image/png" else "jpg"))
         with out.open("xb") as f:
             f.write(base64.b64decode(result.pop("data")))

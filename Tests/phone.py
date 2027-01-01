@@ -35,7 +35,9 @@ def cli(*args, stdin=None, denied=False):
         [str(EXE), *args], text=True, capture_output=True, input=stdin, env=env, timeout=50
     )
     if denied:
-        check(p.returncode == 1 and "Automation" in p.stderr, "Watch mode blocks CLI input")
+        check(
+            p.returncode == 1 and "Automation" in p.stderr, "Non-automation mode blocks CLI input"
+        )
         return
     if p.returncode:
         raise RuntimeError(f"{args[0]}: {p.stderr[:600]}")
@@ -72,6 +74,7 @@ def run():
     print("Stream", frame["health"])
     video = frame["health"]["source"] == "MJPEG"
     cli("tap", "1", "1", denied=True)
+    check(frame["mode"] == "manual", "Manual on connect")
     desktop("enable")
     # Runner startup and session creation can change the active app.
     subprocess.run(["xcrun", "simctl", "launch", udid, BUNDLE], check=True)
@@ -98,7 +101,7 @@ def run():
         "Recorded target and coordinates",
     )
     step["expect"] = dict(conditions=[{"ui": "Ready", "exact": True}], timeout_ms=10000)
-    rid = mcp("regression_start", dict(plan=plan, rounds=1, confirm=True))["run_id"]
+    rid = mcp("regression_start", dict(plan=plan, rounds=1, confirm=True, metrics=True))["run_id"]
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         report = cli("profile-report", rid)
@@ -107,6 +110,102 @@ def run():
         time.sleep(0.5)
     print("Replay", report)
     check(report.get("verdict") == "passed" and report["sent"] == 1, "Replay restored Ready")
+    check(desktop("bind")["simulator"] == udid, "Verified simulator binding")
+    metrics = cli("runtime", BUNDLE)
+    check(metrics["rss_kib"] > 0 and metrics["cpu_percent"] >= 0, "Host process CPU and RSS")
+    print("Process", metrics)
+    region = [30, ocr["height"] // 3, 20, 20]
+    check(
+        mcp("find_color", dict(color="#FFFFFF", tolerance=30, region=region))["pixels"] == 400,
+        "Region scan",
+    )
+    label = next(r for r in ocr["lines"] if "mirror" in r["text"].lower())
+    x, y, w, h = label["box"]
+    roi = [x - 12, y - 15, w + 24, h + 30]
+    check(mcp("ocr", dict(region=roi))["lines"], "Local OCR")
+    baseline = mcp("observe", dict(mode="baseline"))
+    check(mcp("compare", dict(**baseline, region=roi, tolerance=10))["matched"], "Pixel comparison")
+    check(
+        mcp("find_image", dict(**baseline, region=roi, template=label["box"], tolerance=10))[
+            "matched"
+        ],
+        "Template found",
+    )
+    check(
+        mcp(
+            "wait_visual",
+            dict(conditions=[{"vision": dict(tool="compare", region=roi, tolerance=10)}]),
+        )["matched"],
+        "Visual assertion",
+    )
+    desktop("history", enabled=True)
+    action = dict(action="tap", **point)
+    mcp("act_and_verify", dict(action=action, expect=expect), lite=True)
+    outcome = mcp("act_and_verify", dict(action=action, expect=expect))
+    print("Verify", outcome)
+    check(outcome["passed"], "Combined gesture and verification")
+    history = mcp("timeline", {})
+    check(
+        history["frames"] and history["actions"] and history["bytes"] <= 16777216,
+        "History and trajectory",
+    )
+    older = mcp("timeline", dict(capture_id=history["frames"][0]["capture_id"], ocr=True))
+    check(any("Mirror" in row["text"] for row in older["lines"]), "Historical OCR")
+    desktop("history", enabled=False)
+    check(not mcp("timeline", {})["frames"], "History erased")
+    check(
+        cli("observe", json.dumps(dict(mode="stable", region=roi, tolerance=10)))["matched"],
+        "CLI observation",
+    )
+    desktop("archive")
+    check(mcp("video_start", dict(seconds=15))["started"], "Video started")
+    time.sleep(1)
+    moved = mcp("act_and_verify", dict(action=action, expect=dict(mode="change", max_pixels=50)))
+    print("Change", moved)
+    check(moved["passed"], "Frame response")
+    video_result = mcp("video_stop", {})
+    check(video_result["bytes"] > 0, "Simulator MP4")
+    check("lines" in mcp("read_log", dict(package=BUNDLE)), "App logs")
+    check("reports" in mcp("crash_reports", dict(package=BUNDLE)), "Crash filter")
+    check(report["baseline"]["rss_kib"] > 0, "Regression includes sampled metrics")
+    check(mcp("observe", dict(mode="stable", region=roi, tolerance=10))["matched"], "Stable region")
+    check("html" in mcp("profile_report", dict(run_id=rid, format="html")), "HTML report")
+    swipe = dict(
+        action="swipe",
+        x=point["x"],
+        y=int(ocr["height"] * 0.76),
+        end_x=point["x"],
+        end_y=point["y"],
+        width=ocr["width"],
+        height=ocr["height"],
+        duration_ms=180,
+        expect=dict(conditions=[dict(ui="Swiped up")], timeout_ms=8000),
+    )
+    sequence = mcp("sequence", dict(package=BUNDLE, steps=[swipe], confirm=True))
+    for _ in range(30):
+        seq = cli("profile-status", sequence["run_id"])
+        if seq["state"] != "running":
+            break
+        time.sleep(0.2)
+    check(seq.get("verdict") == "passed", "Sequence swipe and UI verification")
+    if os.environ.get("MIRROR_TEMP_FIXTURE"):
+        # Only the throwaway simulator created by iphone.sh is eligible.
+        opts = dict(package=BUNDLE, confirm=True)
+        check(
+            mcp("launch_link", dict(url="mirrorfixture://test", confirm=True))["simulator"] == udid,
+            "Custom URL",
+        )
+        check(mcp("stop_app", opts)["simulator"] == udid, "Stop fixture")
+        desktop("approve_app", name="uninstall_app", package=BUNDLE)
+        check(mcp("uninstall_app", opts)["simulator"] == udid, "Remove test fixture")
+        desktop(
+            "approve_app",
+            name="install_app",
+            package=BUNDLE,
+            path=os.environ["MIRROR_TEMP_FIXTURE"],
+        )
+        check(mcp("install_app", opts)["simulator"] == udid, "Reinstall test fixture")
+        check(mcp("start_app", opts)["simulator"] == udid, "Launch fixture")
     desktop("revoke")
     cli("tap", "1", "1", denied=True)
     result = dict(runtime=runtime, health=cli("stream-health"), report=report, ocr=lines)

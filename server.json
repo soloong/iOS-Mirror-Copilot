@@ -2,14 +2,14 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.soloong/ios-mirror-copilot",
   "title": "Mirror Copilot for iOS",
-  "description": "Read iPhone and iPad screens, OCR and UI trees via the local macOS app. Read-only MCPB.",
+  "description": "22 read-only iOS tools for OCR, UI trees, visual checks and frame analysis via the macOS app.",
   "repository": {"url": "https://github.com/soloong/iOS-Mirror-Copilot", "source": "github"},
-  "version": "0.2.0",
+  "version": "1.0.0",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v0.2.0/ios-mirror-copilot-0.2.0.mcpb",
-      "fileSha256": "51c7695d18d4647a9bdcd4c7c150bec3865325d9ce59536df2cc4c73494b1636",
+      "identifier": "https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb",
+      "fileSha256": "136a53519dcc81d6aa0327492a5c021281d36671f8cbb1da17c5df99fe29acfb",
       "transport": {"type": "stdio"}
     }
   ],

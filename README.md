@@ -8,11 +8,27 @@ English · [简体中文](README.zh-CN.md) · [Android companion](https://github
 
 [Connect a device](#connect-a-device) · [Set up MCP](#connect-an-ai-agent) · [Run the simulator test](#iphone-simulator) · [CLI examples](#cli)
 
-**0.2.0 developer preview** · Native macOS interface in Simplified Chinese. Local Vision OCR supports English and Simplified Chinese.
+[Download for Apple silicon](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/iOS-Mirror-Copilot-1.0.0-macOS-arm64.zip) · [Read-only Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb) · [Release notes](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.0.0)
+
+Unzip the desktop app and move it to Applications. The build is ad hoc signed and not notarized. If macOS blocks it, build from source below. Lite requires the desktop app and Node.js 18+.
+
+### What's new in 1.0
+
+The sidebar brings OCR, visual assertions, replay, performance and app controls next to the live screen. The CLI and Full MCP share the desktop permission checks. Lite offers 22 read-only tools.
+
+| Tap to decoded screen change | Previous local build | 1.0 optimized | Reduction |
+| --- | ---: | ---: | ---: |
+| Desktop GUI | 186.5 ms | 102 ms | 45.3% |
+| Persistent Full MCP | 190.5 ms | 98.5 ms | 48.3% |
+| One-shot CLI | 350.5 ms | 89.5 ms | 74.5% |
+
+Local iPhone 14 simulator, iOS 26.3, 1170 × 2532, 30 fps target. Each entry toggled the same fixture label 11 times. Medians exclude the first tap. Timing starts at gesture submission and ends at the first decoded label change, before display compositing. This compares two local builds on the simulator. It excludes model reasoning and does not measure physical devices. [Raw samples](docs/tap-latency.csv) include the baseline, a run with concurrent tests and the idle retest shown here. WDA completion medians were 360, 361.5 and 363 ms respectively.
+
+**1.0.0** · Use Tools → Language to switch the main controls between Chinese, English, Japanese, Korean, German, French and Spanish after restart. Some diagnostics and confirmation messages remain in Chinese or English. Local Vision OCR supports English and Simplified Chinese.
 
 | What you need | How to do it |
 | --- | --- |
-| Read the screen | Use the 15-tool Lite profile for screenshots, OCR and accessibility checks |
+| Read the screen | Use the 22-tool Lite profile for screenshots, OCR and accessibility checks |
 | Operate a test app | Enable Automation on the desktop to allow taps, swipes and text input through Full |
 | Repeat a bug | Capture desktop gestures, review the JSON plan and add expected results before replay |
 | Investigate delays | Compare verification times and inspect WDA requests, frame arrivals and local reports |
@@ -43,6 +59,8 @@ The local build is ad hoc signed for the Mac that builds it. You can copy the ap
 3. Click **刷新环境** and choose the development team if prompted. Confirm **准备 WDA** to build, sign, install and start the runner. This lets Xcode register the device with Apple and manage provisioning. The project is prepared locally with a team-specific bundle ID. No global Xcode selection is changed. Once ready, click **连接设备**.
 4. If setup fails, inspect `~/Library/Application Support/iOSMirrorCopilot/setup.log` locally. Remove device or account details before sharing logs. Existing USB WDA needs ports 8100 and 9100 on the device. The desktop falls back to individual frames when MJPEG is unavailable.
 
+Every connection starts in **Manual (手动操作)**. You can tap, drag or type from the desktop while MCP and CLI stay read-only. **Automation (自动测试)** temporarily allows Full MCP and CLI input after confirmation. **Watch (观看模式)** blocks input from all three interfaces. Switching out of Automation revokes the grant. Lite stays read-only in every mode.
+
 ## Connect an AI agent
 
 **Read-only extension** — With the desktop app running, import the Lite `.mcpb` from [Releases](https://github.com/soloong/iOS-Mirror-Copilot/releases) into a compatible client with Node.js 18+. This package connects to the local app and cannot send gestures. For a source build, run `python3 -B mcpb/build.py` and import the file from `build/`.
@@ -55,7 +73,7 @@ command = "/Applications/Mirror Copilot for iOS.app/Contents/MacOS/ios-copilot"
 args = ["mcp", "--lite"]
 ```
 
-Keep `--lite` for 15 read-only tools. Remove it to expose the full 27-tool catalog. Opening Full does not grant control. Only **开启自动测试** on the desktop grants input for up to 15 minutes. **切回观看模式** revokes the grant. Archiving and Time Profiler require a second approval. A command already delivered to WDA may finish.
+Keep `--lite` for 22 read-only tools. Remove it to expose the full 45-tool catalog. Opening Full does not grant control. Only **自动测试** on the desktop grants input for up to 15 minutes. Selecting Manual or Watch revokes the grant. Archiving and Time Profiler require a second approval. A command already delivered to WDA may finish.
 
 Example prompt for an agent with Lite access
 
@@ -78,6 +96,10 @@ build/ios-copilot screenshot -o screen.png
 build/ios-copilot call mirror_wait_visual '{"conditions":[{"ui":"Done"}],"timeout_ms":3000}'
 ```
 
+On a local iPhone simulator, a short tap uses WDA's native XCTest touch synthesis. Long presses, swipes and physical devices use the classic WDA routes. Plain `tap X Y` and `swipe X Y END_X END_Y` commands send their arguments straight to the running desktop service. Options such as `--window` and `--device` keep the full CLI parser. Both routes enforce the same permissions.
+
+For a series of steps, use `mirror_sequence` with the expected foreground package and `confirm: true`. The default gap between steps is 250 ms. Set `delay_ms: 0` on a step when its assertion already establishes readiness. If a tap times out, inspect the current frame before deciding whether to send it again.
+
 Input examples for a test app with Automation enabled
 
 ```sh
@@ -86,7 +108,7 @@ build/ios-copilot swipe 200 600 200 250
 build/ios-copilot send-text 'Test message'
 ```
 
-Coordinates refer to the complete incoming frame with the origin at the top left. A JPEG preview can be smaller. Use the width and height returned by OCR or a full screenshot. The driver converts frame pixels to XCTest points before input. Only the main window is supported.
+Coordinates refer to the complete incoming frame with the origin at the top left. A JPEG preview can be smaller. Use the width and height returned by OCR or a full screenshot. The driver converts frame pixels to XCTest points before input. Open Tools → Setup → New window to connect another device. Use `windows` and `--window ID` or MCP `window_id`. Each window owns its authorization and exclusively locks its selected serial. One localhost WDA endpoint is supported.
 
 ### Record, verify and compare
 
@@ -111,6 +133,26 @@ Use the actual run ID. Export the latest report before starting another run. Eac
 ### Diagnostics
 
 `runtime BUNDLE_ID` reports the foreground PID, WDA round-trip and host stream health. `profile-start BUNDLE_ID --seconds 15` samples them. With archival approval, `--archive --trace-seconds 5` requests a local Xcode Time Profiler recording on a supported USB process. Reports are under `~/Library/Application Support/iOSMirrorCopilot/Reports`. This preview does not derive app CPU or memory percentages from the trace.
+
+## Vision, gestures and simulator diagnostics
+
+**Inspect → Select region** consumes the next drag without sending it to the device. In **Edit assertions**, add up to eight conditions using OCR, accessibility, color, reference comparison or a template. Choose AND, OR or negate individual checks. Add generates editable case JSON. Verify checks the current screen. Importing a file never executes it. Use Tools → Inspect to run the reviewed case, sequence or single action JSON. The template is a rectangle from the current in-memory baseline at native scale. Recreate the baseline after disconnecting.
+
+```sh
+build/ios-copilot observe '{"mode":"baseline"}'
+build/ios-copilot ocr --region 0 0 300 200
+build/ios-copilot find-color '{"color":"#FFFFFF","region":[0,0,100,100],"tolerance":12}'
+build/ios-copilot find-image '{"template":[50,80,80,30],"tolerance":12}'
+build/ios-copilot compare '{"region":[0,0,300,200],"max_pixels":20}'
+build/ios-copilot observe '{"mode":"stable","stable_ms":500}'
+build/ios-copilot act-and-verify '{"action":{"action":"tap","x":120,"y":200},"expect":{"conditions":[{"ui":"Saved"}]}}'
+```
+
+MCP uses the same argument objects and the `mirror_` prefix with underscores. `sent: null` means delivery is uncertain. Inspect first. Never retry automatically. Response time runs from host dispatch to the first matching received frame. Use a region to exclude the clock and other animations. Pixel accuracy is limited by WDA compression. History is off by default. Enabling Timeline shares up to 8 seconds, 90 compressed frames or 16 MiB (first limit reached) and 100 recent gestures with local readers. Use `timeline` then `timeline '{"capture_id":42,"ocr":true}'`. Disabling clears the history and baseline. A separate temporary buffer supports in-flight checks.
+
+**Simulator** — Boot an installed simulator in Tools → Setup. Choose Simulator WDA when ports 8100 and 9100 are free, then connect localhost. Open a user-installed app and approve simulator management under Automation. Binding checks the foreground PID, executable and bundle. Only the desktop can grant access. To install or remove an app, review the specific simulator .app or bundle ID on desktop. Run immediately or reserve one matching request for 60 seconds. CLI and MCP require `confirm:true`. Recording, logs and crash summaries require separate archive approval. Simulator recordings use simctl and may include the whole simulator screen. They remain in the Reports folder. No device resets are performed.
+
+**Regression** — Add `--metrics` to regression-start for host CPU percentage, resident memory in KiB and WDA round-trip medians when available. Compare like-for-like runs on the same simulator. Reports include deltas and failure context. The verdict threshold applies only to verification time. Stream FPS measures incoming frames. `profile-report RUN_ID --format html -o report.html` exports a standalone report. The viewer can inspect these results with an agent without automatically sending logs to a model.
 
 ## Privacy and scope
 

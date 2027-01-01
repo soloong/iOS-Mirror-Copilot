@@ -1,6 +1,12 @@
 """The GUI owns the process. Only its private stdin can change authorization."""
 
 import base64
+import socket
+import struct
+import simulator
+import plistlib
+import fcntl
+import re
 import json
 import os
 import socketserver
@@ -11,12 +17,35 @@ from time import monotonic, sleep
 
 from catalog import TOOLS, WRITES, validate
 from device import Driver, devices, launch, teams, xcode
-from observe import Stream
+from observe import Stream, validate_step
+from vision import analyze
 from performance import Profile, document, runtime
 from replay import Run, compare
 
 ROOT = Path.home() / "Library/Application Support/iOSMirrorCopilot"
-SOCKET = str(ROOT / "main.sock")
+WINDOW = sys.argv[1] if __name__ == "__main__" and len(sys.argv) > 1 else "main"
+SOCKET = str(ROOT / (WINDOW + ".sock"))
+
+
+def windows():
+    import socket
+
+    result = []
+    for path in sorted(ROOT.glob("*.sock")):
+        if path.stem == WINDOW:
+            result.append(service.status())
+            continue
+        if not re.fullmatch("main|w[0-9a-f]{8}", path.stem):
+            continue
+        try:
+            with socket.socket(socket.AF_UNIX) as link:
+                link.settimeout(0.3)
+                link.connect(str(path))
+                link.sendall(b'{"name":"status","args":{}}\n')
+                result.append(json.loads(link.makefile("rb").readline(65536)))
+        except (ValueError, OSError):
+            continue
+    return result
 
 
 def background(fn, *args):
@@ -25,25 +54,39 @@ def background(fn, *args):
 
 class Service:
     def __init__(self):
+        self.push = False
+        self.generation = 0
+        self.target_fps = 10
+        self.simulator = None
+        self.approved = None
+        self.video = None
+        self.lease = None
+        self.video_lock = threading.Lock()
         self.stream = None
         self.epoch = 0
+        self.manual = False
         self.expiry = 0
         self.archive = False
         self.recording = None
         self.run = None
         self.runner = None
+        self.closing = False
         self.writer = threading.Lock()
         self.setup_status = ""
         self.preparing = False
 
     def revoke(self):
         self.epoch += 1
+        self.simulator = None
+        self.approved = None
+        self.manual = False
         self.expiry = 0
         self.archive = False
         self.recording = None
         if self.run:
             self.run.stop.set()
             self.run = None
+        simulator.stop_video(self)
 
     def disconnect(self):
         self.revoke()
@@ -51,24 +94,80 @@ class Service:
             self.stream.closed = True
             self.stream.driver.close()
             self.stream = None
+        if self.lease:
+            self.lease.close()
+            self.lease = None
 
-    def connect(self, serial):
+    def connect(self, serial, generation=0):
         self.disconnect()
+        self.generation = generation
         driver = Driver(serial)
+        if not re.fullmatch("[A-Za-z0-9-]+", serial):
+            raise ValueError("Invalid serial")
+        lease = (ROOT / ("device-" + serial + ".lock")).open("a")
+        try:
+            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lease.close()
+            raise RuntimeError("Device in use by another window")
         driver.request("/status")
+        self.lease = lease
         self.stream = Stream(driver)
+        self.stream.generation = self.generation
+        self.manual = True
         background(self.stream.run)
+
+    def push_frames(self):
+        # Desktop stdin is a private duplex socket. Commands flow in and binary
+        # frames flow out. Neither OCR nor WDA input can block the video reader.
+        with socket.fromfd(0, socket.AF_UNIX, socket.SOCK_STREAM) as channel:
+            last = None
+            while not self.closing:
+                stream = self.stream
+                if not stream or stream.closed:
+                    sleep(0.025)
+                    continue
+                if not stream.updated.wait(0.25):
+                    continue
+                stream.updated.clear()
+                frame = stream.frame
+                if stream is not self.stream or frame is None:
+                    continue
+                seq, received, data = frame
+                generation = stream.generation
+                if last == (generation, seq):
+                    continue
+                last = (generation, seq)
+                try:
+                    channel.sendall(struct.pack(">IIId", generation, seq, len(data), received))
+                    channel.sendall(data)
+                except OSError:
+                    return
+
+    def enable_input(self, driver):
+        driver.enable()
+        if self.push and driver.requested_fps != self.target_fps:
+            try:
+                driver.set_fps(self.target_fps)
+            except Exception:
+                # Older WDA versions may not implement this setting.
+                self.target_fps = driver.requested_fps
 
     def prepare(self, serial, team):
         try:
-            self.runner = launch(serial, team, ROOT)
+            folder = ROOT if WINDOW == "main" else ROOT / WINDOW
+            folder.mkdir(exist_ok=True)
+            self.runner = launch(serial, team, folder)
             for i in range(180):
+                if self.closing:
+                    self.runner.terminate()
+                    return
                 if self.runner.poll() is not None:
                     raise RuntimeError(
                         "签名或启动失败，请检查 Xcode 账号、设备信任与开发者模式，详见 setup.log"
                     )
                 try:
-                    Driver(serial).request("/status")
+                    Driver("localhost" if team == "sim" else serial).request("/status")
                     self.setup_status = "WDA 就绪，请点击连接"
                     return
                 except Exception:
@@ -87,7 +186,42 @@ class Service:
             except OSError:
                 attached = []
             return dict(devices=attached, teams=teams() if xcode() else [], xcode=bool(xcode()))
-        if action == "prepare":
+        if action == "boot":
+            if req["udid"] not in [
+                d["udid"] for d in simulator.available() if d["state"] == "Shutdown"
+            ]:
+                raise ValueError("Select a stopped simulator")
+            return dict(result=simulator.simctl("boot", req["udid"]))
+        if action == "bind":
+            epoch = self.epoch
+            self.authorized(self.stream, epoch)
+            target = simulator.bind(self.stream)
+            self.authorized(self.stream, epoch)
+            self.simulator = target
+            return dict(simulator=target)
+        if action == "approve_app":
+            epoch = self.epoch
+            self.authorized(self.stream, epoch)
+            if not self.simulator:
+                raise PermissionError("Bind the simulator first")
+            op = req["name"]
+            package = req["package"]
+            path = req.get("path", "")
+            if op == "install_app":
+                with (Path(path) / "Info.plist").open("rb") as f:
+                    package = plistlib.load(f)["CFBundleIdentifier"]
+            elif op != "uninstall_app":
+                raise ValueError("Invalid request")
+            self.authorized(self.stream, epoch)
+            if package != req["package"]:
+                raise ValueError("Unexpected package")
+            self.approved = (op, package, path, epoch, monotonic() + 60)
+            return dict(approved=op, package=package)
+        if action == "history":
+            if not self.stream:
+                raise ValueError("Connect first")
+            self.stream.history.toggle(req["enabled"] is True)
+        elif action == "prepare":
             if self.preparing or self.runner and self.runner.poll() is None:
                 raise RuntimeError("WDA 已运行或正在准备")
             self.setup_status = "正在准备签名和 WDA…"
@@ -95,21 +229,50 @@ class Service:
             background(self.prepare, req["serial"], req["team"])
         elif action == "connect":
             self.setup_status = ""
-            self.connect(req["serial"])
+            self.connect(req["serial"], req.get("generation", 0) if self.push else 0)
         elif action == "disconnect":
             self.disconnect()
+        elif action == "fps":
+            if not self.push or req["fps"] not in (10, 20, 30):
+                raise ValueError("Unsupported fps")
+            if self.stream:
+                if not self.manual:
+                    self.authorized(self.stream, self.epoch)
+                if not self.writer.acquire(False):
+                    raise RuntimeError("Input busy")
+                try:
+                    driver = self.stream.driver
+                    if not driver.session:
+                        driver.enable()
+                    driver.set_fps(req["fps"])
+                finally:
+                    self.writer.release()
+            self.target_fps = req["fps"]
         elif action == "enable":
             stream = self.stream
             if not stream:
                 raise RuntimeError("请先连接设备")
             stream.current()
-            stream.driver.enable()
+            self.enable_input(stream.driver)
             # Session startup may briefly pause video. Still require a fresh frame.
             deadline = monotonic() + 5
             while not stream.closed and not self.status()["connected"] and monotonic() < deadline:
                 sleep(0.1)
             stream.current()
+            self.manual = False
             self.expiry = monotonic() + 900
+        elif action == "manual":
+            self.revoke()
+            self.manual = self.stream is not None
+        elif action == "input":
+            # Only the desktop's private stdin can request a manual gesture.
+            # Socket clients always enter call(), even if they supply extra fields.
+            name = req["name"]
+            if name not in ("tap", "swipe", "send_text"):
+                raise ValueError("Unsupported desktop input")
+            if not self.manual:
+                return self.call(name, req["args"])
+            return self.manual_input(name, validate(name, req["args"]))
         elif action == "archive":
             self.authorized(self.stream, self.epoch)
             self.archive = True
@@ -121,8 +284,13 @@ class Service:
             raise ValueError("Unknown command")
         status = self.status()
         status["setup"] = self.setup_status
+        status.update(
+            archive=self.archive, simulator_bound=bool(self.simulator), video=bool(self.video)
+        )
         stream = self.stream
-        if stream and status["connected"] and stream.count != req.get("last"):
+        if self.push:
+            status.update(generation=self.generation, target_fps=self.target_fps)
+        elif stream and status["connected"] and stream.count != req.get("last"):
             n, _, data = stream.current()
             status.update(seq=n, image=base64.b64encode(data).decode())
         return status
@@ -133,13 +301,33 @@ class Service:
         live = bool(s and not s.closed and s.frame and health["age_ms"] <= 3000)
         active = live and self.expiry > monotonic()
         return dict(
-            window_id="main",
+            window_id=WINDOW,
             connected=live,
             serial=s.driver.serial if s else None,
-            mode="test" if active else "watch",
+            mode="test" if active else ("manual" if live and self.manual else "watch"),
             health=health,
             recording=self.recording is not None,
+            history=bool(s and s.history.enabled),
         )
+
+    def manual_input(self, name, args):
+        stream, epoch = self.stream, self.epoch
+
+        def guard():
+            if not self.manual or not stream or self.stream is not stream or self.epoch != epoch:
+                raise PermissionError("Desktop input disabled")
+            stream.current()
+
+        if not self.writer.acquire(False):
+            raise RuntimeError("An input or regression is already running")
+        try:
+            guard()
+            if not stream.driver.session:
+                self.enable_input(stream.driver)
+            self.gesture(stream, name, args, guard)
+            return dict(sent=True)
+        finally:
+            self.writer.release()
 
     def authorized(self, stream, epoch):
         if self.stream is not stream or self.epoch != epoch or self.expiry <= monotonic():
@@ -147,10 +335,17 @@ class Service:
         stream.current()
 
     def call(self, name, args):
+        if args.get("window_id", WINDOW) != WINDOW:
+            raise ValueError("Wrong window")
         args = validate(name, args)
+        if name == "sequence":
+            args = dict(confirm=args.pop("confirm"), plan=args)
+            name = "regression_start"
         status = self.status()
         if name == "windows":
-            return dict(windows=[status])
+            return dict(windows=windows())
+        if name == "simulators":
+            return dict(devices=simulator.available())
         if name == "devices":
             return dict(devices=list(devices()))
         if name == "capabilities":
@@ -177,7 +372,9 @@ class Service:
             return result
         self.authorized(stream, epoch)
         if name == "runtime":
-            return runtime(stream, args["package"])
+            snapshot = runtime(stream, args["package"])
+            self.authorized(stream, epoch)
+            return snapshot
         if name in ("profile_status", "profile_stop", "profile_report"):
             run = self.run
             if not run or args["run_id"] != run.data["run_id"]:
@@ -220,6 +417,13 @@ class Service:
                 self.writer.release()
 
     def observe(self, name, a, s, guard):
+        if name == "timeline":
+            return s.history.timeline(a)
+        if name in ("observe", "response"):
+            return s.history.sample(s, a, guard)
+        if name in ("find_color", "find_image", "compare") or name == "ocr" and "region" in a:
+            ref = s.history.reference(a) if name in ("find_image", "compare") else None
+            return analyze(s.current(), name, a, ref)
         if name == "screenshot":
             if a.get("mode", "preview") not in ("preview", "detail", "png"):
                 raise ValueError("Invalid mode")
@@ -246,6 +450,8 @@ class Service:
         if name in ("wait_visual", "wait_text"):
             return s.check(a, guard)
         if name == "run_case":
+            for step in a["steps"]:
+                validate_step(step)
             if (
                 not 1 <= len(a["steps"]) <= 30
                 or sum(t.get("timeout_ms", 3000) for t in a["steps"]) > 30000
@@ -269,6 +475,7 @@ class Service:
                 if a.setdefault(key, screen[key]) != screen[key]:
                     raise ValueError("Use current full frame dimensions")
         s.driver.send(name, a, guard)
+        s.history.record(name, a)
         return monotonic()
 
     def act(self, name, a, s, epoch):
@@ -280,6 +487,74 @@ class Service:
             self.authorized(s, epoch)
 
         guard()
+        if name in (
+            "read_log",
+            "crash_reports",
+            "start_app",
+            "stop_app",
+            "launch_link",
+            "install_app",
+            "uninstall_app",
+            "video_start",
+            "video_stop",
+        ):
+            if record:
+                raise ValueError("Finish gesture recording first")
+            result = simulator.perform(self, s, name, a, guard, ROOT / "Reports")
+            guard()
+            return result
+        if name == "act_and_verify":
+            action = a["action"].copy()
+            op = action.pop("action", None)
+            if op not in ("tap", "swipe", "click_text") or "verify_text" in action:
+                raise ValueError("Expected a single gesture")
+            action = validate(op, action)
+            expect = a["expect"]
+            visual = "conditions" not in expect
+            if visual:
+                if expect.get("mode", "change") not in ("change", "stable") or set(expect) - {
+                    "mode",
+                    "region",
+                    "max_pixels",
+                    "tolerance",
+                    "timeout_ms",
+                    "stable_ms",
+                }:
+                    raise ValueError("Expected change or stable")
+                validate("observe", expect)
+                if (
+                    not 100 <= expect.get("timeout_ms", 3000) <= 15000
+                    or not 50 <= expect.get("stable_ms", 400) <= 5000
+                ):
+                    raise ValueError("Invalid timing")
+            else:
+                validate_step(expect)
+            with s.history.lock:
+                s.history.pending += 1
+            sent = False
+            try:
+                before = s.current()
+                start = monotonic()
+                self.act(op, action, s, epoch)
+                sent = True
+                guard()
+                dispatched = s.driver.dispatch_time
+                if visual:
+                    check = s.history.sample(s, expect, guard, before, dispatched)
+                else:
+                    s.wait_after(monotonic(), guard)
+                    check = s.check(expect, guard, since=dispatched)
+                guard()
+                return dict(
+                    sent=True,
+                    passed=check["matched"],
+                    verification=check,
+                    total_ms=round((monotonic() - start) * 1000),
+                )
+            except Exception as exc:
+                return dict(sent=True if sent else None, passed=False, reason=str(exc))
+            finally:
+                s.history.finish()
         if name == "case_record_start":
             if record or s.driver.foreground() != a["package"]:
                 raise ValueError("Already recording or foreground app differs")
@@ -304,7 +579,12 @@ class Service:
                 raise ValueError("Expected one confident exact match")
             x, y, w, h = matches[0]["box"]
             name = "tap"
-            a = dict(x=x + w // 2, y=y + h // 2, width=screen["width"], height=screen["height"])
+            a = dict(
+                x=x + w // 2,
+                y=y + h // 2,
+                width=screen["width"],
+                height=screen["height"],
+            )
         sent = self.gesture(s, name, a, guard)
         if record:
             if record["steps"]:
@@ -314,14 +594,10 @@ class Service:
         result = dict(sent=True)
         if verify:
             try:
-                while s.current()[1] <= sent and monotonic() - sent < 2:
-                    sleep(0.05)
-                result["verified"] = (
-                    s.current()[1] > sent
-                    and s.check(dict(conditions=[dict(ocr=verify)], timeout_ms=timeout), guard)[
-                        "matched"
-                    ]
-                )
+                s.wait_after(sent, guard, timeout=2)
+                result["verified"] = s.check(
+                    dict(conditions=[dict(ocr=verify)], timeout_ms=timeout), guard
+                )["matched"]
             except Exception:
                 result["verified"] = False
         return result
@@ -344,20 +620,27 @@ class Server(socketserver.ThreadingUnixStreamServer):
 
 def monitor():
     while True:
+        video = service.video
+        if video and monotonic() >= video[2]:
+            simulator.stop_video(service)
         if service.expiry and (not service.status()["connected"] or monotonic() >= service.expiry):
             service.revoke()
         sleep(0.2)
 
 
 if __name__ == "__main__":
-    import fcntl
-
+    if not re.fullmatch("main|w[0-9a-f]{8}", WINDOW):
+        raise ValueError("Invalid window")
     os.umask(0o077)
     ROOT.mkdir(parents=True, exist_ok=True)
-    lock = (ROOT / "main.lock").open("w")
+    lock = (ROOT / (WINDOW + ".lock")).open("w")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     Path(SOCKET).unlink(missing_ok=True)
     service = Service()
+    if sys.argv[2:] == ["--push"]:
+        service.push = True
+        service.target_fps = 30
+        background(service.push_frames)
     server = Server(SOCKET, Handler)
     background(server.serve_forever)
     background(monitor)
@@ -369,6 +652,7 @@ if __name__ == "__main__":
                 answer = dict(error=str(exc))
             print(json.dumps(answer, ensure_ascii=False), flush=True)
     finally:
+        service.closing = True
         service.disconnect()
         if service.runner and service.runner.poll() is None:
             service.runner.terminate()

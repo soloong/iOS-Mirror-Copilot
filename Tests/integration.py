@@ -74,11 +74,11 @@ class WDA(BaseHTTPRequestHandler):
         self.reply(None)
 
 
-def admin(cmd, **kwargs):
+def admin(cmd, denied=False, **kwargs):
     proc.stdin.write(json.dumps(dict(cmd=cmd, **kwargs)) + "\n")
     proc.stdin.flush()
     reply = json.loads(proc.stdout.readline())
-    assert "error" not in reply, reply
+    assert ("error" in reply) == denied, reply
     return reply
 
 
@@ -111,9 +111,48 @@ def check():
     assert not sent
     tools = mcp("tools/list", {})["tools"]
     lite = mcp("tools/list", {}, True)["tools"]
-    assert len(tools) == 27 and len(lite) == 15
+    assert len(tools) == 45 and len(lite) == 22
+    with subprocess.Popen(
+        [
+            str(resources / "python/bin/python3"),
+            "-B",
+            str(resources / "Service/service.py"),
+            "w01234567",
+        ],
+        env=env,
+        text=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as second:
+        second.stdin.write('{"cmd":"connect","serial":"localhost"}\n')
+        second.stdin.flush()
+        assert "another window" in json.loads(second.stdout.readline())["error"]
+        assert len(cli("windows")["windows"]) == 2
+        assert not cli("--window", "w01234567", "status")["connected"]
+        second.stdin.close()
     assert mcp("initialize", {"protocolVersion": "2025-06-18"})["protocolVersion"] == "2025-06-18"
     assert mcp("tools/call", {"name": "mirror_screenshot"})["content"][0]["type"] == "image"
+    assert cli("status")["mode"] == "manual"
+    tap = dict(name="tap", args=dict(x=10, y=10))
+    admin("input", **tap)
+    admin("input", name="swipe", args=dict(x=10, y=10, end_x=40, end_y=50))
+    assert [route for route, _ in sent] == ["tap", "dragfromtoforduration"]
+    cli("tap", "10", "10", fail=True)
+    assert mcp("tools/call", dict(name="mirror_tap", arguments=tap["args"]))["isError"]
+    admin("input", name="case_record_start", args=dict(package="example.demo"), denied=True)
+    admin("revoke")
+    assert cli("status")["mode"] == "watch"
+    admin("input", **tap, denied=True)
+    assert len(sent) == 2
+    sent.clear()
+    admin("enable")
+    assert cli("status")["mode"] == "test"
+    admin("input", **tap)
+    assert len(sent) == 1
+    sent.clear()
+    admin("manual")
+    cli("tap", "10", "10", fail=True)
+    assert not sent
     admin("enable")
     assert mcp("tools/call", dict(name="mirror_tap", arguments=dict(x=3, y=4)), True)["isError"]
     assert not sent
@@ -168,7 +207,7 @@ def check():
     assert count == len(sent)
     admin("disconnect")
     assert not session
-    print("PASS: 27 Full / 15 Lite, streaming, OCR, MCP/CLI, gestures, plan, assertions, revoke")
+    print("PASS: 45 Full / 22 Lite, streaming, OCR, MCP/CLI, gestures, plan, assertions, revoke")
 
 
 with (

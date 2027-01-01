@@ -1,6 +1,6 @@
 """Public API. Desktop authority is intentionally absent from the catalog."""
 
-VERSION = "0.2.0"
+VERSION = "1.0.0"
 TOOLS = {}
 WRITES = set()
 STRING, NUMBER, FLAG = "string", "integer", "boolean"
@@ -40,7 +40,14 @@ for name, desc in {
 tool("screenshot", "Current mirrored frame", mode=STRING)
 tool("ui_state", "Read iOS accessibility elements", contains=STRING)
 tool("find_text", "Find text in current frame", "text", text=STRING, exact=FLAG)
-tool("wait_text", "Wait for OCR match", "text", text=STRING, exact=FLAG, timeout_ms=NUMBER)
+tool(
+    "wait_text",
+    "Wait for OCR match",
+    "text",
+    text=STRING,
+    exact=FLAG,
+    timeout_ms=NUMBER,
+)
 tool(
     "wait_visual",
     'Check conditions such as {"ocr":"OK"} or {"ui":"OK"}',
@@ -62,7 +69,13 @@ tool(
     end_x=NUMBER,
     end_y=NUMBER,
 )
-tool("send_text", "Type into focused field. Do not send secrets", "text", True, text=STRING)
+tool(
+    "send_text",
+    "Type into focused field. Do not send secrets",
+    "text",
+    True,
+    text=STRING,
+)
 tool(
     "click_text",
     "Tap one confident exact OCR result",
@@ -87,6 +100,7 @@ tool(
     True,
     plan="object",
     rounds=NUMBER,
+    metrics=FLAG,
     confirm=FLAG,
     baseline="object",
 )
@@ -96,7 +110,13 @@ tool(
     "baselines",
     baselines="array",
 )
-tool("runtime", "Foreground process and stream statistics", "package", True, package=STRING)
+tool(
+    "runtime",
+    "Foreground process and stream statistics",
+    "package",
+    True,
+    package=STRING,
+)
 tool(
     "profile_start",
     "Sample WDA and stream health. Archive and Time Profiler require separate desktop approval",
@@ -109,15 +129,139 @@ tool(
     archive=FLAG,
 )
 tool(
-    "profile_report", "Get a JSON or HTML run report", "run_id", True, run_id=STRING, format=STRING
+    "profile_report",
+    "Get a JSON or HTML run report",
+    "run_id",
+    True,
+    run_id=STRING,
+    format=STRING,
 )
 for action in ["status", "stop"]:
     tool("profile_" + action, "Regression run " + action, "run_id", True, run_id=STRING)
 
 
+region = {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4}
+TOOLS["ocr"]["inputSchema"]["properties"]["region"] = region
+vision_fields = dict(region="array", tolerance=NUMBER)
+ref_fields = dict(**vision_fields, baseline_id=NUMBER, capture_id=NUMBER)
+tool(
+    "find_color",
+    "Count #RRGGBB pixels, region [x,y,width,height]",
+    "color",
+    color=STRING,
+    min_pixels=NUMBER,
+    **vision_fields,
+)
+tool(
+    "find_image",
+    "Locate a template [x,y,w,h] from an observe baseline or history frame",
+    "template",
+    template="array",
+    **ref_fields,
+)
+tool(
+    "compare",
+    "Compare pixels to a baseline or history frame",
+    max_pixels=NUMBER,
+    **ref_fields,
+)
+tool(
+    "observe",
+    "mode baseline, compare, change or stable",
+    mode=STRING,
+    timeout_ms=NUMBER,
+    stable_ms=NUMBER,
+    max_pixels=NUMBER,
+    **ref_fields,
+)
+tool(
+    "response",
+    "Wait for next visual change and measure host elapsed time",
+    timeout_ms=NUMBER,
+    max_pixels=NUMBER,
+    **vision_fields,
+)
+tool(
+    "timeline",
+    "Desktop opt-in recent frames and gestures. Pass capture_id and ocr to inspect text",
+    capture_id=NUMBER,
+    ocr=FLAG,
+)
+tool(
+    "act_and_verify",
+    "action {action: tap/swipe/click_text,...}, expect {conditions:[...]} or {mode:change/stable}. Do not retry on uncertain send",
+    "action expect",
+    True,
+    action="object",
+    expect="object",
+)
+tool(
+    "sequence",
+    "Execute a confirmed package-scoped plan asynchronously; use profile_status",
+    "package steps confirm",
+    True,
+    package=STRING,
+    steps="array",
+    confirm=FLAG,
+    title=STRING,
+)
+for item in TOOLS.values():
+    fields = item["inputSchema"]["properties"]
+    for key in ("region", "template"):
+        if key in fields:
+            fields[key] = region
+
+tool("simulators", "List installed iOS simulators")
+for op in ("start_app", "stop_app", "install_app", "uninstall_app"):
+    tool(
+        op,
+        "Bound simulator only. Install/removal additionally require desktop review",
+        "package confirm",
+        True,
+        package=STRING,
+        confirm=FLAG,
+    )
+tool(
+    "launch_link",
+    "Open a URL on the approved simulator",
+    "url confirm",
+    True,
+    url=STRING,
+    confirm=FLAG,
+)
+tool(
+    "read_log",
+    "Last 10 seconds for foreground simulator process; requires archival",
+    "package",
+    True,
+    package=STRING,
+)
+tool(
+    "crash_reports",
+    "Recent matching simulator crash summaries; requires archival",
+    "package",
+    True,
+    package=STRING,
+)
+tool(
+    "video_start",
+    "Record approved simulator screen for 1-120 seconds; requires archival",
+    "",
+    True,
+    seconds=NUMBER,
+)
+tool("video_stop", "Finalize current video", "", True)
+
+
 def validate(name, args):
     schema = TOOLS[name]["inputSchema"]
-    types = {"integer": int, "boolean": bool, "array": list, "string": str, "object": dict}
+    types = {
+        "integer": int,
+        "boolean": bool,
+        "array": list,
+        "string": str,
+        "object": dict,
+    }
     if not isinstance(args, dict) or set(schema["required"]) - args.keys():
         raise ValueError("Missing parameters: " + str(schema["required"]))
     for key, value in args.items():
@@ -126,8 +270,21 @@ def validate(name, args):
             raise ValueError("Invalid parameter " + key)
         if isinstance(value, str) and not 1 <= len(value) <= 4096:
             raise ValueError("Invalid string length")
-    if args.get("window_id", "main") != "main":
+    import re
+
+    if not re.fullmatch("main|w[0-9a-f]{8}", args.get("window_id", "main")):
         raise ValueError("Unknown window")
     if not 0 <= args.get("duration_ms", 0) <= 5000:
         raise ValueError("Invalid duration")
+    for key in ("region", "template"):
+        if key in args:
+            from vision import rectangle
+
+            rectangle(args[key])
+    if (
+        not 0 <= args.get("tolerance", 0) <= 255
+        or args.get("min_pixels", 1) < 1
+        or args.get("max_pixels", 0) < 0
+    ):
+        raise ValueError("Invalid pixel threshold")
     return {k: v for k, v in args.items() if k != "window_id"}
