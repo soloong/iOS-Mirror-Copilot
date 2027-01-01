@@ -16,9 +16,9 @@ Unzip the desktop app and move it to Applications. The build is ad hoc signed an
 
 **Why did the first tap fail after a swipe?** The agent checks both sample apps with OCR, isolates a label used as state and verifies the boolean fix. Across eight warm pairs, running Android and iOS in parallel cut median regression time by **24.1%** (3.89 s → 2.95 s).
 
-[▶ English · 60 s](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/EN.mp4) · [▶ 中文 · 60 秒](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/ZH.mp4) · [Case, patch and timings](docs/regression-demo.md)
+[▶ English · 60 s](https://cdn.jsdelivr.net/gh/soloong/iOS-Mirror-Copilot@e006c82/docs/first-tap/EN.mp4) · [▶ 中文 · 60 秒](https://cdn.jsdelivr.net/gh/soloong/iOS-Mirror-Copilot@e006c82/docs/first-tap/ZH.mp4) · [Case, patch and timings](docs/regression-demo.md)
 
-[![Swipe up, then tap once. The sample returned Ready instead of Passed. Watch both platforms before and after the fix.](docs/replay-en.gif)](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/EN.mp4)
+[![Swipe up, then tap once. The sample returned Ready instead of Passed. Watch both platforms before and after the fix.](docs/replay-en.gif)](https://cdn.jsdelivr.net/gh/soloong/iOS-Mirror-Copilot@e006c82/docs/first-tap/EN.mp4)
 
 **[Generate a Lite config](docs/lite_setup.py)** · From the repository root, run `python3 docs/lite_setup.py codex`. Use `json` or `vscode` for other clients. Merge the printed entry into your settings and reload. The script checks the tool list without changing files or touching a device.
 

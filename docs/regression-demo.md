@@ -1,6 +1,8 @@
 # A tap was sent. Did the test pass?
 
-[▶ English · 60 s](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/EN.mp4) · [▶ 中文 · 60 秒](https://raw.githubusercontent.com/soloong/iOS-Mirror-Copilot/main/docs/first-tap/ZH.mp4) · [Java + Objective-C patch](first-tap/fix.diff) · [Raw timings](first-tap/data/benchmark.json)
+[▶ English · 60 s](https://cdn.jsdelivr.net/gh/soloong/iOS-Mirror-Copilot@e006c82/docs/first-tap/EN.mp4) · [▶ 中文 · 60 秒](https://cdn.jsdelivr.net/gh/soloong/iOS-Mirror-Copilot@e006c82/docs/first-tap/ZH.mp4) · [Java + Objective-C patch](first-tap/fix.diff) · [Raw timings](first-tap/data/benchmark.json)
+
+[English MP4 on GitHub](first-tap/EN.mp4) · [中文 MP4 源文件](first-tap/ZH.mp4)
 
 ## One swipe, one tap, no retries
 
