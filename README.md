@@ -12,6 +12,10 @@ English · [简体中文](README.zh-CN.md) · [Android companion](https://github
 
 Unzip the desktop app and move it to Applications. The build is ad hoc signed and not notarized. If macOS blocks it, build from source below. Lite requires the desktop app and Node.js 18+.
 
+![Mirror Copilot for iOS mirroring Maps on the iPhone 14 simulator, with the Inspect sidebar open](docs/maps-desktop.jpg)
+
+The iPhone 14 simulator is running Maps. The desktop sidebar provides region selection, OCR, UI inspection and visual comparisons alongside the live screen.
+
 ### What's new in 1.0
 
 The sidebar brings OCR, visual assertions, replay, performance and app controls next to the live screen. The CLI and Full MCP share the desktop permission checks. Lite offers 22 read-only tools.
