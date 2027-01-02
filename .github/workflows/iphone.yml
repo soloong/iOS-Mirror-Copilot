@@ -31,10 +31,20 @@ jobs:
       - name: Boot iPhone and test screen, OCR, permissions and replay
         run: |
           set -eo pipefail
-          bash Tests/iphone.sh 2>&1 | tee "$RUNNER_TEMP/iphone.log" || {
-            tail -9 "$RUNNER_TEMP/iphone.log" | while IFS= read -r line; do echo "::error::$line"; done
+          for attempt in 1 2; do
+            log="$RUNNER_TEMP/iphone-$attempt.log"
+            if bash Tests/iphone.sh 2>&1 | tee "$log"; then
+              break
+            fi
+            # A stale WDA stream revokes access. Never re-enable it in place.
+            # Recreate the disposable simulator and repeat every check once.
+            if [[ "$attempt" == 1 ]] && grep -Fq 'RuntimeError: profile-report: {"error": "Enable Automation in the desktop app first"}' "$log" && grep -Fq 'Failure context watch' "$log"; then
+              echo "::warning::Automation revoked during replay. Starting a new disposable simulator."
+              continue
+            fi
+            tail -12 "$log" | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
-          }
+          done
           echo '### iPhone Simulator results' >> "$GITHUB_STEP_SUMMARY"
           echo '    ' >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' build/iphone.json >> "$GITHUB_STEP_SUMMARY"
