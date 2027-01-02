@@ -2,6 +2,10 @@
 
 [Windows and Linux viewer](portable/README.md) · Connect to an existing WDA for live viewing, screenshots, taps and swipes. The simulator runs on a Mac.
 
+[Windows x64 viewer](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/Mirror-Copilot-for-iOS-windows-x64.zip) · [Linux x64 viewer](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/Mirror-Copilot-for-iOS-linux-x64.zip)
+
+Double-click to watch an existing WebDriverAgent session. Enable manual control for taps and swipes. OCR, CLI, MCP and network shaping require the Mac app.
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/soloong-ios-mirror-copilot-wkjscv?v=6b376848a7713ee2f434784fc20f93d9c2a34d48020e992e8f2832ee)](https://m8ven.ai/mcp/soloong-ios-mirror-copilot-wkjscv?s=readme) · [Lite MCP JSON](mcpb/catalog.json) · [Full MCP JSON](docs/tools.json)
 
 [![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
@@ -12,7 +16,7 @@ English · [简体中文](README.zh-CN.md) · [Android companion](https://github
 
 [Connect a device](#connect-a-device) · [Set up MCP](#connect-an-ai-agent) · [Run the simulator test](#iphone-simulator) · [CLI examples](#cli)
 
-[Download for Apple silicon](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/iOS-Mirror-Copilot-1.0.0-macOS-arm64.zip) · [Read-only Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb) · [Release notes](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.0.0)
+[Download for Apple silicon](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/iOS-Mirror-Copilot-1.1.0-macOS-arm64.zip) · [Read-only Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/ios-mirror-copilot-1.1.0.mcpb) · [Release notes](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.1.0)
 
 Unzip the desktop app and move it to Applications. The build is ad hoc signed and not notarized. If macOS blocks it, build from source below. Lite requires the desktop app and Node.js 18+.
 
@@ -40,7 +44,7 @@ The sidebar brings OCR, visual assertions, replay, performance and app controls 
 
 Local iPhone 14 simulator, iOS 26.3, 1170 × 2532, 30 fps target. Each entry toggled the same fixture label 11 times. Medians exclude the first tap. Timing starts at gesture submission and ends at the first decoded label change, before display compositing. This compares two local builds on the simulator. It excludes model reasoning and does not measure physical devices. [Raw samples](docs/tap-latency.csv) include the baseline, a run with concurrent tests and the idle retest shown here. WDA completion medians were 360, 361.5 and 363 ms respectively.
 
-**1.0.0** · Use Tools → Language to switch the main controls between Chinese, English, Japanese, Korean, German, French and Spanish after restart. Some diagnostics and confirmation messages remain in Chinese or English. Local Vision OCR supports English and Simplified Chinese.
+**1.1.0** · Use Tools → Language to switch the main controls between Chinese, English, Japanese, Korean, German, French and Spanish after restart. Some diagnostics and confirmation messages remain in Chinese or English. Local Vision OCR supports English and Simplified Chinese.
 
 | What you need | How to do it |
 | --- | --- |

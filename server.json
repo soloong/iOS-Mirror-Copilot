@@ -4,12 +4,12 @@
   "title": "Mirror Copilot for iOS",
   "description": "22 read-only iOS tools for OCR, UI trees, visual checks and frame analysis via the macOS app.",
   "repository": {"url": "https://github.com/soloong/iOS-Mirror-Copilot", "source": "github"},
-  "version": "1.0.0",
+  "version": "1.1.0",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb",
-      "fileSha256": "136a53519dcc81d6aa0327492a5c021281d36671f8cbb1da17c5df99fe29acfb",
+      "identifier": "https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/ios-mirror-copilot-1.1.0.mcpb",
+      "fileSha256": "221d8107272f5671b371a328ddd00453e2d09c26218e143e6c8802d1d776513c",
       "transport": {"type": "stdio"}
     }
   ],

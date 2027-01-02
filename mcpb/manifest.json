@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "ios-mirror-copilot",
   "display_name": "Mirror Copilot for iOS (read-only)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Read an iPhone or iPad screen using the local Mirror Copilot for iOS app on macOS. Connect a device in the desktop app first.",
   "author": {"name": "soloong", "url": "https://github.com/soloong"},
   "license": "MIT",

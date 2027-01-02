@@ -1,6 +1,6 @@
 """Public API. Desktop authority is intentionally absent from the catalog."""
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 TOOLS = {}
 WRITES = set()
 STRING, NUMBER, FLAG = "string", "integer", "boolean"

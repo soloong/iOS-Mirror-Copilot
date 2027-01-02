@@ -11,7 +11,8 @@ from zipfile import ZipFile
 
 with tempfile.TemporaryDirectory(dir="/tmp") as tmp, socket.socket(socket.AF_UNIX) as listener:
     bundle = Path(tmp) / "bundle"
-    with ZipFile("build/ios-mirror-copilot-1.0.0.mcpb") as z:
+    version = json.loads(Path("server.json").read_text())["version"]
+    with ZipFile(f"build/ios-mirror-copilot-{version}.mcpb") as z:
         z.extractall(bundle)
     directory = Path(tmp) / "Library/Application Support/iOSMirrorCopilot"
     directory.mkdir(parents=True)
@@ -55,8 +56,8 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp, socket.socket(socket.AF_UNI
     assert hello["protocolVersion"] == "2025-06-18"
     assert len(listing["tools"]) == 22
     source = json.loads(Path("mcpb/catalog.json").read_text())["tools"]
-    # The published 1.0.0 tools predate readOnlyHint.
-    expected = {t["name"]: {k: v for k, v in t.items() if k != "annotations"} for t in source}
+    expected = {t["name"]: t for t in source}
+    assert all(t["annotations"]["readOnlyHint"] is True for t in source)
     assert {t["name"]: t for t in listing["tools"]} == expected
     assert blocked["isError"] and seen == ["status"]
     assert json.loads(status["content"][0]["text"])["mode"] == "watch"

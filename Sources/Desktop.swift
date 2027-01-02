@@ -251,7 +251,7 @@ import AppKit
       modes, rate, info, spacer(),
       button("工具", #selector(tools(_:)), "slider.horizontal.3"),
       button("诊断", #selector(diagnose), "waveform.path.ecg"),
-      label("v1.0.0", 12, .medium, .muted),
+      label("v1.1.0", 12, .medium, .muted),
     ])
     preview.imageScaling = .scaleProportionallyUpOrDown
     preview.cancelSelection = { [weak self] in

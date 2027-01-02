@@ -2,6 +2,10 @@
 
 [Windows 和 Linux 便携界面](portable/README.md#中文) · 连接已有 WDA，支持查看画面、截图、点击与滑动。模拟器继续运行在 Mac 上。
 
+[Windows x64 查看器](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/Mirror-Copilot-for-iOS-windows-x64.zip) · [Linux x64 查看器](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/Mirror-Copilot-for-iOS-linux-x64.zip)
+
+解压后双击启动，连接已有的 WebDriverAgent 即可观看。手动授权后可点击、滑动。OCR、CLI、MCP 和网速限制需使用 Mac 版。
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/soloong-ios-mirror-copilot-wkjscv?v=6b376848a7713ee2f434784fc20f93d9c2a34d48020e992e8f2832ee)](https://m8ven.ai/mcp/soloong-ios-mirror-copilot-wkjscv?s=readme) · [Lite MCP JSON](mcpb/catalog.json) · [Full MCP JSON](docs/tools.json)
 
 [![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
@@ -10,7 +14,7 @@
 
 **点击发送成功，界面真的变了吗？** 在 Mac 上投屏 iPhone、iPad 或模拟器。手动操作后，让 AI Agent 用 OCR 和控件树核对结果。需要自动点击时再开启自动测试。
 
-[下载 Apple 芯片 Mac 版](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/iOS-Mirror-Copilot-1.0.0-macOS-arm64.zip) · [下载只读 Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.0.0/ios-mirror-copilot-1.0.0.mcpb) · [版本说明](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.0.0)
+[下载 Apple 芯片 Mac 版](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/iOS-Mirror-Copilot-1.1.0-macOS-arm64.zip) · [下载只读 Lite MCPB](https://github.com/soloong/iOS-Mirror-Copilot/releases/download/v1.1.0/ios-mirror-copilot-1.1.0.mcpb) · [版本说明](https://github.com/soloong/iOS-Mirror-Copilot/releases/tag/v1.1.0)
 
 解压后将应用拖入「应用程序」。安装包使用临时签名，未经 Apple 公证。如果 macOS 拦截，可按下文从源码构建。Lite 扩展需要桌面应用和 Node.js 18+。
 
@@ -38,7 +42,7 @@
 
 两版均在本机 iPhone 14 模拟器上测试，系统为 iOS 26.3，画面为 1170 × 2532，目标帧率 30 fps。各入口点击同一个测试按钮 11 次，去掉首次后取中位数。计时从提交手势开始，到首次解码出标签变化结束，不含屏幕合成和模型推理。数据仅代表模拟器。[原始数据](docs/tap-latency.csv)包含基线、并行测试和表中采用的空闲复测。三个入口的调用完成中位数依次为 360、361.5、363 毫秒。
 
-**1.0.0** · 主界面跟随系统语言，可在「工具 → Language」切换中、英、日、韩、德、法、西班牙语，重启生效。部分确认框和诊断仍为中文或英文，支持本地中英文 OCR。
+**1.1.0** · 主界面跟随系统语言，可在「工具 → Language」切换中、英、日、韩、德、法、西班牙语，重启生效。部分确认框和诊断仍为中文或英文，支持本地中英文 OCR。
 
 [首次连接](#构建与首次连接) · [接入 Agent](#接入-agent) · [模拟器回归](#iphone-模拟器回归)
 

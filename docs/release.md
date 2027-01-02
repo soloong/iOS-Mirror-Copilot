@@ -1,4 +1,8 @@
-## Mirror Copilot for iOS 1.0.0
+## Mirror Copilot for iOS 1.1.0
+
+**Windows and Linux x64** · Unzip the viewer and double-click Mirror Copilot.cmd or Mirror Copilot.desktop. Connect to an existing WebDriverAgent to watch, capture screenshots or enable manual taps and swipes. Keep WDA on a trusted network. The simulator still runs on macOS. [Setup](https://github.com/soloong/iOS-Mirror-Copilot/blob/v1.1.0/portable/README.md)
+
+**Mac** · Test slow connections with an explicitly authorized local proxy for opted-in clients. The proxy leaves system network settings alone. Use case review and video evidence to compare regressions.
 
 Download the **macOS arm64 ZIP** for Apple silicon. Unzip and move the app to Applications. The app is ad hoc signed and not notarized. You can also [build from source](https://github.com/soloong/iOS-Mirror-Copilot#start-on-macos).
 
