@@ -44,7 +44,7 @@ if any(t["name"] not in readonly or t["annotations"]["readOnlyHint"] is not True
     sys.exit("Lite contains a tool without matching read-only hints")
 lite_names = {t["name"] for t in lite}
 for tool in full:
-    expected = tool["name"] in lite_names
+    expected = tool["name"] in lite_names or tool["name"] == "mirror_case_lab"
     if tool["annotations"]["readOnlyHint"] is not expected:
         sys.exit(f"Incorrect readOnlyHint for {tool['name']}")
 sync(Path("mcpb/catalog.json"), lite)

@@ -58,6 +58,17 @@ tool(
     timeout_ms=NUMBER,
     interval_ms=NUMBER,
 )
+tool(
+    "case_lab",
+    "Offline review only. Import Maestro, preview matrix, summarize HAR or compare reports",
+    "operation",
+    operation=STRING,
+    bindings="object",
+    source=STRING,
+    plan="object",
+    reports="array",
+    har="object",
+)
 tool("run_case", "Read-only visual assertion steps", "steps", steps="array", title=STRING)
 coords = dict(x=NUMBER, y=NUMBER, width=NUMBER, height=NUMBER, duration_ms=NUMBER)
 tool("tap", "Tap frame pixels. Requires Automation", "x y", True, **coords)
@@ -88,10 +99,11 @@ tool(
 )
 tool(
     "case_record_start",
-    "Record successful mirrored gestures for a bundle ID",
+    "Record successful gestures. Opt in with semantic=true for unique button targets",
     "package",
     True,
     package=STRING,
+    semantic=FLAG,
 )
 tool("case_record_stop", "Return plan for review", "", True)
 tool(
@@ -102,6 +114,8 @@ tool(
     plan="object",
     rounds=NUMBER,
     metrics=FLAG,
+    matrix=FLAG,
+    video=FLAG,
     confirm=FLAG,
     baseline="object",
 )
@@ -212,6 +226,16 @@ for item in TOOLS.values():
         if key in fields:
             fields[key] = region
 
+for op in ("simulate_location", "simulate_notification"):
+    tool(
+        op,
+        "Bound simulator and single-use desktop approval. value: lat,lon or clear for location, plain alert for notification",
+        "package value confirm",
+        True,
+        package=STRING,
+        value=STRING,
+        confirm=FLAG,
+    )
 tool("simulators", "List installed iOS simulators")
 for op in ("start_app", "stop_app", "install_app", "uninstall_app"):
     tool(
@@ -269,7 +293,8 @@ def validate(name, args):
         field = schema["properties"].get(key)
         if not field or type(value) is not types[field["type"]]:
             raise ValueError("Invalid parameter " + key)
-        if isinstance(value, str) and not 1 <= len(value) <= 4096:
+        limit = 32000 if name == "case_lab" and key == "source" else 4096
+        if isinstance(value, str) and not 1 <= len(value) <= limit:
             raise ValueError("Invalid string length")
     import re
 

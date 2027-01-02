@@ -78,7 +78,7 @@ command = "/Applications/Mirror Copilot for iOS.app/Contents/MacOS/ios-copilot"
 args = ["mcp", "--lite"]
 ```
 
-Lite 提供 22 个只读工具。去掉 `--lite` 可加载全部 45 个工具。Full MCP 和 CLI 只有在桌面端确认「自动测试」后才能控制设备，授权最长 15 分钟。退出自动测试或断开连接时撤销，已经发出的操作可能执行完成。性能归档和追踪需要单独授权。
+Lite 提供 22 个只读工具。去掉 `--lite` 可加载全部 48 个工具。Full MCP 和 CLI 只有在桌面端确认「自动测试」后才能控制设备，授权最长 15 分钟。退出自动测试或断开连接时撤销，已经发出的操作可能执行完成。性能归档和追踪需要单独授权。
 
 可先这样要求 Agent：
 
@@ -161,3 +161,7 @@ MCP 复用参数，工具名加 mirror_ 前缀并把短横线换成下划线。�
 本版沿用 Android 版的主要工具名和通用用例结构，用「工具 → 连接 → 新建窗口」连接其他设备。用 windows 查看窗口，CLI 用 --window ID，MCP 用 window_id。每个窗口独立授权，同一设备仅可被一个窗口占用，localhost 只支持一条连接。ADB、APK 和 Perfetto 等专属工具未引入。测试命令见 [英文文档](README.md#tests)。
 
 原创代码采用 [MIT 许可证](LICENSE)，允许个人和商业使用。[第三方说明](THIRD_PARTY.md)。
+
+## 用例实验室（源码版）
+
+[双端回放、Maestro 导入与 JUnit 报告](docs/case-lab.md)。

@@ -22,12 +22,12 @@ def frame_dimensions(header):
     pos = 2
     while pos + 9 <= len(header) and header[pos] == 255:
         marker = header[pos + 1]
-        length = int.from_bytes(header[pos + 2:pos + 4], "big")
+        length = int.from_bytes(header[pos + 2 : pos + 4], "big")
         if length < 2 or marker == 0xDA:
             break
         if marker in (0xC0, 0xC1, 0xC2) and length >= 8:
-            height = int.from_bytes(header[pos + 5:pos + 7], "big")
-            width = int.from_bytes(header[pos + 7:pos + 9], "big")
+            height = int.from_bytes(header[pos + 5 : pos + 7], "big")
+            width = int.from_bytes(header[pos + 7 : pos + 9], "big")
             return width, height
         pos += length + 2
     return None
@@ -162,13 +162,27 @@ class Stream:
             self.cache = (seq, mode, result)
             return result
 
-    def elements(self, contains=""):
+    def elements(self, contains="", *, parent_names=False):
         xml = self.driver.request("/source")
         nodes = []
-        for node in ET.fromstring(xml).iter():
+        root = ET.fromstring(xml)
+        parents = (
+            {
+                c: p.get("name", "")
+                for p in root.iter()
+                for c in p
+                if p.get("type") != "XCUIElementTypeSecureTextField"
+            }
+            if parent_names
+            else {}
+        )
+        for node in root.iter():
             info = node.attrib.copy()
+            if parent_names:
+                info["parent"] = parents.get(node, "")
             if info.get("type") == "XCUIElementTypeSecureTextField":
-                info.pop("value", None)
+                for key in ("value", "name", "label"):
+                    info.pop(key, None)
             if info.get("visible") != "false" and contains in " ".join(info.values()):
                 nodes.append(info)
         return nodes[:1000]

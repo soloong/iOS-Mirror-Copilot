@@ -1,9 +1,11 @@
 """The GUI owns the process. Only its private stdin can change authorization."""
 
+import run_extras
 import base64
 import socket
 import struct
 import simulator
+import subprocess
 import plistlib
 import fcntl
 import re
@@ -25,6 +27,22 @@ from replay import Run, compare
 ROOT = Path.home() / "Library/Application Support/iOSMirrorCopilot"
 WINDOW = sys.argv[1] if __name__ == "__main__" and len(sys.argv) > 1 else "main"
 SOCKET = str(ROOT / (WINDOW + ".sock"))
+
+
+def record_button(stream, args):
+    size = stream.read("size")
+    window = stream.driver.request("/window/size")
+    x, y = (args[k] * window[d] / size[d] for k, d in (("x", "width"), ("y", "height")))
+    nodes = stream.elements()
+    if len(nodes) >= 1000:
+        return None
+    buttons = []
+    for node in nodes:
+        if node.get("type") != "XCUIElementTypeButton" or node.get("enabled") != "true":
+            continue
+        box = [float(node[k]) for k in ("x", "y", "width", "height")]
+        buttons.append(dict(box=box, id=node.get("name"), text=node.get("label")))
+    return run_extras.button_at(buttons, x, y)
 
 
 def windows():
@@ -64,6 +82,7 @@ class Service:
         self.lease = None
         self.video_lock = threading.Lock()
         self.stream = None
+        self.matrix_approval = None
         self.epoch = 0
         self.manual = False
         self.expiry = 0
@@ -77,6 +96,7 @@ class Service:
         self.preparing = False
 
     def revoke(self):
+        self.matrix_approval = None
         self.epoch += 1
         self.simulator = None
         self.approved = None
@@ -200,6 +220,12 @@ class Service:
             self.authorized(self.stream, epoch)
             self.simulator = target
             return dict(simulator=target)
+        if action == "approve_matrix":
+            self.authorized(self.stream, self.epoch)
+            if not self.simulator:
+                raise PermissionError("Bind a simulator first")
+            self.matrix_approval = (self.epoch, self.simulator, monotonic() + 60)
+            return dict(approved=True)
         if action == "approve_app":
             epoch = self.epoch
             self.authorized(self.stream, epoch)
@@ -211,6 +237,8 @@ class Service:
             if op == "install_app":
                 with (Path(path) / "Info.plist").open("rb") as f:
                     package = plistlib.load(f)["CFBundleIdentifier"]
+            elif op in ("simulate_location", "simulate_notification"):
+                path = simulator.scenario(op, req["value"])
             elif op != "uninstall_app":
                 raise ValueError("Invalid request")
             self.authorized(self.stream, epoch)
@@ -339,6 +367,10 @@ class Service:
         if args.get("window_id", WINDOW) != WINDOW:
             raise ValueError("Wrong window")
         args = validate(name, args)
+        if name == "case_lab":
+            from case_lab import review
+
+            return review(args, "ios")
         if name == "sequence":
             args = dict(confirm=args.pop("confirm"), plan=args)
             name = "regression_start"
@@ -352,7 +384,30 @@ class Service:
         if name == "capabilities":
             return dict(current=status, tools=[v["name"] for v in TOOLS.values()])
         if name == "diagnose":
-            return dict(current=status, xcode=bool(xcode()), setup=self.setup_status)
+            installed = bool(xcode())
+            checks = {"xcode": installed, "wda": status["connected"]}
+            advice = []
+            if not installed:
+                advice.append("Install Xcode and finish its first launch.")
+            else:
+                try:
+                    checks["simulator"] = bool(simulator.available())
+                    if not checks["simulator"]:
+                        advice.append("Install an iOS runtime in Xcode Settings > Components.")
+                except (ValueError, OSError, subprocess.SubprocessError):
+                    checks["simulator"] = None
+                    advice.append("Check CoreSimulator with xcrun simctl list devices.")
+            if not status["connected"]:
+                advice.append(
+                    "Check WDA and MJPEG ports. For USB check device trust, Developer Mode and signing team."
+                )
+            return dict(
+                current=status,
+                xcode=installed,
+                setup=self.setup_status,
+                checks=checks,
+                next_steps=advice,
+            )
         if name == "status":
             return status
         if name == "stream_health":
@@ -408,6 +463,16 @@ class Service:
                     raise ValueError("Stop recording first")
                 run = Run(args, stream)
                 self.authorized(stream, epoch)
+                if run.video and (not self.simulator or not self.archive or self.video):
+                    raise PermissionError(
+                        "Bind simulator, authorize archive and stop other video first"
+                    )
+                if run.matrix:
+                    token = self.matrix_approval
+                    if not token or token[:2] != (epoch, self.simulator) or token[2] < monotonic():
+                        raise PermissionError("Approve a single display matrix on desktop")
+                    self.matrix_approval = None
+                run.root = ROOT / "Reports"
                 self.run = run
                 background(run.execute, self, stream, epoch)
                 retain = True
@@ -494,6 +559,8 @@ class Service:
             "start_app",
             "stop_app",
             "launch_link",
+            "simulate_location",
+            "simulate_notification",
             "install_app",
             "uninstall_app",
             "video_start",
@@ -560,6 +627,7 @@ class Service:
             if record or s.driver.foreground() != a["package"]:
                 raise ValueError("Already recording or foreground app differs")
             guard()
+            self.semantic = a.get("semantic", False)
             self.recording = dict(package=a["package"], title=a["package"], steps=[])
             return dict(recording=True, package=a["package"])
         if name == "case_record_stop":
@@ -586,12 +654,17 @@ class Service:
                 width=screen["width"],
                 height=screen["height"],
             )
+        target = None
+        if record and self.semantic and name == "tap":
+            target = record_button(s, a)
+            guard()
         sent = self.gesture(s, name, a, guard)
         if record:
             if record["steps"]:
                 record["steps"][-1]["delay_ms"] = min(10000, round(1000 * (sent - self.last)))
             self.last = sent
-            record["steps"].append(dict(action=name, **a))
+            step = dict(action=name, **a)
+            record["steps"].append(run_extras.recorded(step, target) if self.semantic else step)
         result = dict(sent=True)
         if verify:
             try:

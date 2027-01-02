@@ -87,7 +87,7 @@ command = "/Applications/Mirror Copilot for iOS.app/Contents/MacOS/ios-copilot"
 args = ["mcp", "--lite"]
 ```
 
-Keep `--lite` for 22 read-only tools. Remove it to expose the full 45-tool catalog. Opening Full does not grant control. Only **自动测试** on the desktop grants input for up to 15 minutes. Selecting Manual or Watch revokes the grant. Archiving and Time Profiler require a second approval. A command already delivered to WDA may finish.
+Keep `--lite` for 22 read-only tools. Remove it to expose the full 48-tool catalog. Opening Full does not grant control. Only **自动测试** on the desktop grants input for up to 15 minutes. Selecting Manual or Watch revokes the grant. Archiving and Time Profiler require a second approval. A command already delivered to WDA may finish.
 
 Example prompt for an agent with Lite access
 
@@ -200,3 +200,7 @@ python3 Tests/integration.py
 ```
 
 Original code is available under [MIT](LICENSE). See [third-party notices](THIRD_PARTY.md).
+
+## Case Lab (source build)
+
+[Replay one flow on both platforms, convert Maestro steps and export JUnit reports](docs/case-lab.md).

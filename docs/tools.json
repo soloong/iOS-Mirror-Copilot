@@ -273,6 +273,46 @@
       }
     },
     {
+      "name": "mirror_case_lab",
+      "description": "Offline review only. Import Maestro, preview matrix, summarize HAR or compare reports",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "bindings": {
+            "type": "object"
+          },
+          "source": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "har": {
+            "type": "object"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "mirror_run_case",
       "description": "Read-only visual assertion steps",
       "annotations": {
@@ -430,7 +470,7 @@
     },
     {
       "name": "mirror_case_record_start",
-      "description": "Record successful mirrored gestures for a bundle ID",
+      "description": "Record successful gestures. Opt in with semantic=true for unique button targets",
       "annotations": {
         "readOnlyHint": false
       },
@@ -439,6 +479,9 @@
         "properties": {
           "package": {
             "type": "string"
+          },
+          "semantic": {
+            "type": "boolean"
           },
           "window_id": {
             "type": "string"
@@ -483,6 +526,12 @@
             "type": "integer"
           },
           "metrics": {
+            "type": "boolean"
+          },
+          "matrix": {
+            "type": "boolean"
+          },
+          "video": {
             "type": "boolean"
           },
           "confirm": {
@@ -929,6 +978,66 @@
         "required": [
           "package",
           "steps",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_simulate_location",
+      "description": "Bound simulator and single-use desktop approval. value: lat,lon or clear for location, plain alert for notification",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "value",
+          "confirm"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_simulate_notification",
+      "description": "Bound simulator and single-use desktop approval. value: lat,lon or clear for location, plain alert for notification",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "value",
           "confirm"
         ],
         "additionalProperties": false

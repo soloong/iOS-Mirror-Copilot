@@ -203,6 +203,90 @@ def run():
     check(mcp("wait_visual", expect)["matched"], "Swipe preserved the Ready state")
     check(mcp("tap", point)["sent"], "Reset after swiping")
     check(mcp("wait_visual", step["expect"])["matched"], "Reset restored Ready")
+
+    import zipfile
+    import shutil
+
+    cli("case-record-start", BUNDLE, "--semantic")
+    for condition in (expect, step["expect"]):
+        check(mcp("tap", point)["sent"], "Record button")
+        check(mcp("wait_visual", condition)["matched"], "Recorded button response")
+    auto = cli("case-record-stop")["plan"]
+    check(
+        all(s.get("target", {}).get("role") == "button" for s in auto["steps"])
+        and len(auto["steps"]) == 2,
+        "Semantic button binding",
+    )
+
+    def portable_run(expected):
+        steps = [
+            dict(action="swipe", relative=[0.17, 0.75, 0.17, 0.42], expect=swipe["expect"]),
+            dict(action="tap", target=auto["steps"][0]["target"], expect=expect, wait_ms=8000),
+            dict(
+                action="tap",
+                target={"ios_id": "Run test", "text": "Run test", "role": "button"},
+                expect=dict(conditions=[dict(label=expected, exact=True)], timeout_ms=2000),
+            ),
+        ]
+        if expected == "Ready":
+            for text, value in [
+                ("Next page", "Hello, Copilot!"),
+                ("Next page", "Waiting"),
+                ("Show signal", "Delivered"),
+                ("Start over", "Ready"),
+            ]:
+                steps.append(
+                    dict(
+                        action="tap",
+                        target=dict(role="button", text=text),
+                        expect=dict(conditions=[dict(label=value, exact=True)], timeout_ms=6000),
+                    )
+                )
+        shared = dict(
+            package=dict(android="io.github.soloong.mirrorstory", ios=BUNDLE), steps=steps
+        )
+        if expected == "Ready":
+            desktop("approve_matrix")
+        run = mcp(
+            "regression_start",
+            dict(plan=shared, confirm=True, matrix=expected == "Ready", video=True),
+        )
+        for _ in range(100):
+            result = cli("profile-report", run["run_id"])
+            if result["state"] != "running":
+                print("Portable replay", result)
+                with zipfile.ZipFile(result["evidence_zip"]) as z:
+                    check(
+                        z.testzip() is None and z.getinfo("replay.mp4").file_size > 1000,
+                        "Video bundle",
+                    )
+                shutil.copyfile(result["evidence_zip"], "build/" + expected + ".zip")
+                if expected == "Ready":
+                    check(
+                        result["restored"]
+                        and len(result["environments"]) == 2
+                        and result["sent"] == 14,
+                        "Matrix restored",
+                    )
+                return result
+            time.sleep(0.3)
+        raise RuntimeError("Portable replay timed out")
+
+    runs = [portable_run("Ready"), portable_run("Unexpected")]
+    summary = mcp("case_lab", dict(operation="evidence", reports=runs))
+    check(summary["runs"][0]["outcome"] == "passed", "Portable replay")
+    check(summary["first_difference"] == 3 and not summary["passed"], "Detected failed reset")
+    Path("build/checkpoints.json").write_text(json.dumps(runs))
+    for name, value in [
+        ("simulate_location", "37.3,-122.0"),
+        ("simulate_location", "clear"),
+        ("simulate_notification", "Mirror fixture"),
+    ]:
+        # Only the newly created disposable simulator runs these checks.
+        args = dict(package=BUNDLE, value=value, confirm=True)
+        mcp(name, args, lite=True)
+        desktop("approve_app", name=name, package=BUNDLE, value=value)
+        check(mcp(name, args)["submitted"], name)
     desktop("revoke")
     cli("tap", "1", "1", denied=True)
     result = dict(runtime=runtime, health=cli("stream-health"), report=report, ocr=lines)
@@ -221,9 +305,11 @@ def test_app_lifecycle():
     def installed():
         # A broken simulator must fail the test, never count as an uninstall.
         data = subprocess.check_output(["xcrun", "simctl", "listapps", udid], timeout=30)
-        apps = plistlib.loads(subprocess.check_output(
-            ["plutil", "-convert", "xml1", "-o", "-", "-"], input=data, timeout=10
-        ))
+        apps = plistlib.loads(
+            subprocess.check_output(
+                ["plutil", "-convert", "xml1", "-o", "-", "-"], input=data, timeout=10
+            )
+        )
         if BUNDLE not in apps:
             raise RuntimeError("Missing primary fixture")
         return secondary in apps
@@ -239,8 +325,10 @@ def test_app_lifecycle():
             # SpringBoard can pause MJPEG during installation. The post-action
             # guard must still reject the RPC. Never repeat an ambiguous write.
             state = desktop("frame")
-            check(state["mode"] == "watch" and not state["simulator_bound"]
-                  and not state["archive"], "Stream loss revoked privileges")
+            check(
+                state["mode"] == "watch" and not state["simulator_bound"] and not state["archive"],
+                "Stream loss revoked privileges",
+            )
             cli("tap", "1", "1", denied=True)
             check(installed() == installing, f"{name} committed before revocation")
             desktop("disconnect")

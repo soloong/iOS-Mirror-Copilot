@@ -13,7 +13,11 @@ from service import SOCKET
 
 
 def call(name, args):
-    validate(name, args)
+    checked = validate(name, args)
+    if name == "case_lab":
+        from case_lab import review
+
+        return review(checked, "ios")
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(45)
         try:
@@ -41,7 +45,7 @@ def mcp(request, lite):
         )
     if method == "ping":
         return {}
-    catalog = {k: v for k, v in TOOLS.items() if not lite or k not in WRITES}
+    catalog = {k: v for k, v in TOOLS.items() if not lite or (k not in WRITES and k != "case_lab")}
     if method == "tools/list":
         return dict(tools=list(catalog.values()))
     if method != "tools/call":
@@ -116,11 +120,15 @@ def cli():
     shot = sub.add_parser("screenshot")
     shot.add_argument("--mode", choices=["preview", "detail", "png"], default="png")
     shot.add_argument("-o", "--output", type=Path)
-    sub.add_parser("case-record-start").add_argument("package")
+    record = sub.add_parser("case-record-start")
+    record.add_argument("package")
+    record.add_argument("--semantic", action="store_true")
     sub.add_parser("case-record-stop").add_argument("-o", "--output", type=Path)
     sub.add_parser("run-case").add_argument("file", type=Path)
     replay = sub.add_parser("regression-start")
     replay.add_argument("file", type=Path)
+    replay.add_argument("--matrix", action="store_true")
+    replay.add_argument("--video", action="store_true")
     replay.add_argument("--metrics", action="store_true")
     replay.add_argument("--rounds", type=int, default=1)
     replay.add_argument("--confirm", action="store_true", required=True)
@@ -203,6 +211,11 @@ if __name__ == "__main__":
 
     os.umask(0o077)
     try:
+        if sys.argv[1:2] == ["lab"]:
+            from case_lab import offline
+
+            offline(sys.argv[2:], "ios")
+            sys.exit(0)
         data = cli()
         if data is not None:
             print(json.dumps(data, ensure_ascii=False))

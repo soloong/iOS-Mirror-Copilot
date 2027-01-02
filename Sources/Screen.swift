@@ -56,7 +56,9 @@ final class LocalWDA: NSObject, URLSessionTaskDelegate {
   func capture() async throws -> Screen {
     let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
     defer { session.finishTasksAndInvalidate() }
-    let url = URL(string: "http://127.0.0.1:8100/screenshot")!
+    let offset = Int(ProcessInfo.processInfo.environment["MIRROR_TEST_PORT_OFFSET"] ?? "") ?? 0
+    guard (0...56000).contains(offset) else { throw ScreenError.connection }
+    let url = URL(string: "http://127.0.0.1:\(8100 + offset)/screenshot")!
     let request = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
     struct Reply: Decodable { let value: Data }

@@ -190,6 +190,10 @@ extension Desktop {
     switch key {
     case "openImage": openImage()
     case "send": sendText()
+    case "approve_matrix":
+      if confirm(title, "允许 60 秒内一次双轮回放。浅色标准字号、深色大字号，结束后恢复。") {
+        bridge.send(["cmd":"approve_matrix"]) { [self] r in show(r) }
+      }
     case "record": begin()
     case "finish": end()
     case "play": play()
@@ -297,7 +301,29 @@ extension Desktop {
           output.string = error.localizedDescription
         }
       }
-    case "sequence", "act_and_verify", "regression_compare", "run_case":
+    case "maestro":
+      call("case_lab", ["operation": "maestro", "source": output.string])
+    case "har", "junit":
+      guard let data = try? JSONSerialization.jsonObject(with: Data(output.string.utf8)) else {
+        show(["error": "Paste HAR or a report JSON array first."])
+        return
+      }
+      if key == "har" {
+        call("case_lab", ["operation": "network", "har": data])
+        return
+      }
+      let args: JSON = ["operation": "evidence", "reports": (data as? [JSON]) ?? [data]]
+      bridge.send(["cmd": "call", "name": "case_lab", "args": args]) { [self] r in
+        show(r)
+        guard let xml = r["junit"] as? String else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "junit.xml"
+        if panel.runModal() == .OK, let url = panel.url {
+          do { try xml.write(to: url, atomically: true, encoding: .utf8) }
+          catch { show(["error": error.localizedDescription]) }
+        }
+      }
+    case "case_lab", "sequence", "act_and_verify", "regression_compare", "run_case":
       guard var plan = (try? JSONSerialization.jsonObject(with: Data(output.string.utf8))) as? JSON
       else {
         reveal()
@@ -324,6 +350,18 @@ extension Desktop {
             show(["error": error.localizedDescription])
           }
         }
+      }
+    case "simulate_location", "simulate_notification":
+      let location = key == "simulate_location"
+      let hint = location ? "lat,lon · clear 清除定位。模拟器全局生效，直到清除" : "仅发送测试通知，请勿填写隐私信息"
+      guard let package = prompt("Bundle ID", bundle.stringValue), let value = prompt(hint),
+        confirm(title, package + " · " + value + "\n" + hint) else { return }
+      let now = confirm("Run now?", "取消则保留 60 秒单次授权给 MCP 或 CLI。")
+      bridge.send(["cmd": "approve_app", "name": key, "package": package, "value": value]) {
+        [self] r in
+        if now && r["package"] as? String == package {
+          call(key, ["package": package, "value": value, "confirm": true])
+        } else { show(r) }
       }
     case "launch_link":
       if let url = prompt(title, "https://") { call(key, ["url": url, "confirm": true]) }

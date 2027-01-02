@@ -110,6 +110,7 @@ extension Desktop {
         row(
           shortcut("录制", "record", "record.circle"), shortcut("生成用例", "finish"),
           shortcut("回放一次", "play", "play.fill")),
+        stack([semantic]), stack([matrix,evidence]), row(shortcut("授权一次矩阵", "approve_matrix")),
         line(), heading("用例验证"),
         row(
           shortcut("导入 JSON", "load", "square.and.arrow.down"),
@@ -124,6 +125,8 @@ extension Desktop {
         heading("性能", profileNote),
         row(
           shortcut("进程采样", "runtime"), shortcut("采样 15 秒", "profile"), shortcut("追踪 5 秒", "trace")),
+        row(shortcut("Case Lab · JSON", "case_lab"), shortcut("Maestro", "maestro")),
+        row(shortcut("JUnit XML", "junit"), shortcut("HAR", "har")),
         row(shortcut("性能对比", "regression_compare"), shortcut("HTML 报告", "html", "doc.richtext")),
         line(), heading("应用日志"),
         row(
@@ -144,6 +147,7 @@ extension Desktop {
         row(
           shortcut("安装应用", "install_app"), shortcut("卸载应用", "uninstall_app"),
           shortcut("打开外链", "launch_link", "link")),
+        row(shortcut("模拟定位", "simulate_location"), shortcut("模拟通知", "simulate_notification")),
         line(), heading("屏幕录制", videoNote),
         row(
           shortcut("录屏 15 秒", "video_start", "video"), shortcut("停止录屏", "video_stop"),

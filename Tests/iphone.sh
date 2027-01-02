@@ -88,7 +88,7 @@ mkdir "$app"
 cp Tests/iPhone/Info.plist "$app/"
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios16.0-simulator" \
   -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" -fobjc-arc \
-  -framework UIKit -framework Foundation Tests/iPhone/main.m -o "$app/MirrorFixture"
+  -framework UIKit -framework CoreGraphics -framework Foundation Tests/iPhone/main.m -o "$app/MirrorFixture"
 codesign --force --sign - "$app"
 xcrun simctl install "$udid" "$app"
 tar -xzf build/wda.tgz -C "$work"

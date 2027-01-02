@@ -12,6 +12,9 @@ import AppKit
   let team = NSComboBox()
   let info = label("正在检查环境", 12, .regular, .muted)
   let bundle = NSTextField()
+  let semantic = NSButton(checkboxWithTitle: "语义录制 · 含按钮标签", target:nil, action:nil)
+  let matrix = NSButton(checkboxWithTitle: "环境矩阵", target:nil, action:nil)
+  let evidence = NSButton(checkboxWithTitle: "视频证据包", target:nil, action:nil)
   let field = NSTextField()
   let modes = NSSegmentedControl(
     labels: ["手动操作", "自动测试", "观看模式"].map(tr), trackingMode: .selectOne, target: nil, action: nil)
@@ -599,7 +602,7 @@ import AppKit
   @objc func ocr() { call("ocr") }
   @objc func tree() { call("ui_state") }
   @objc func diagnose() { call("diagnose") }
-  @objc func begin() { call("case_record_start", ["package": bundle.stringValue]) }
+  @objc func begin() { call("case_record_start", ["package": bundle.stringValue, "semantic": semantic.state == .on]) }
   @objc func end() { call("case_record_stop") }
   @objc func profile() { call("profile_start", ["package": bundle.stringValue]) }
   @objc func archive() {
@@ -624,13 +627,14 @@ import AppKit
   }
   @objc func play() {
     guard let plan = (try? JSONSerialization.jsonObject(with: Data(output.string.utf8))) as? JSON,
-      let steps = plan["steps"] as? [JSON], let package = plan["package"] as? String
+      let steps = plan["steps"] as? [JSON], let package = (plan["package"] as? String) ?? (plan["package"] as? JSON)?["ios"] as? String
     else {
       output.string = "请先录制并生成用例。"
       return
     }
     if confirm("回放一次", "请核对右侧用例。将对 \(package) 发送 \(steps.count) 步操作。") {
-      call("regression_start", ["plan": plan, "confirm": true, "metrics": true])
+      call("regression_start", ["plan": plan, "confirm": true, "metrics": true,
+        "matrix": matrix.state == .on, "video": evidence.state == .on])
     }
   }
   @objc func save() {

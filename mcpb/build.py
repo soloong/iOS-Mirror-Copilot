@@ -12,7 +12,8 @@ from catalog import TOOLS, VERSION, WRITES
 
 lite = """capabilities status windows devices stream_health diagnose ocr inspect
 screenshot ui_state find_text wait_text wait_visual run_case regression_compare find_color find_image compare observe response timeline simulators""".split()
-if set(lite) != TOOLS.keys() - WRITES:
+# Offline case review is read-only, but deliberately outside the published Lite surface.
+if set(lite) != TOOLS.keys() - WRITES - {"case_lab"}:
     raise ValueError("Review Lite permissions before updating the bundle")
 catalog = dict(version=VERSION, tools=[TOOLS[k] for k in lite])
 # Keep the published 1.0.0 archive byte-identical for Registry checksum verification.

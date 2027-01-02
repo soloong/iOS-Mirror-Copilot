@@ -42,6 +42,7 @@ jobs:
         run: |
           python3 -B Tests/input.py
           python3 -B Tests/limits.py
+          PYTHONPATH=Service python3 -B -m unittest discover -s Tests -p test_case_lab.py
           python3 Tests/smoke.py
           python3 Tests/integration.py
           "build/Mirror Copilot for iOS.app/Contents/Resources/python/bin/python3" -B Tests/prepare.py

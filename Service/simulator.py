@@ -178,6 +178,30 @@ def perform(service, stream, name, args, guard, root):
         return dict(reports=reports)
     if not args.get("confirm"):
         raise ValueError("Explicit confirm required")
+    if name in ("simulate_location", "simulate_notification"):
+        value = scenario(name, args["value"])
+        approval = service.approved
+        if (
+            not approval
+            or approval[:4] != (name, package, value, service.epoch)
+            or approval[4] < monotonic()
+        ):
+            raise PermissionError("Approve the exact simulator scenario on desktop first")
+        if stream.driver.foreground() != package or bind(stream) != target:
+            raise PermissionError("Foreground or simulator changed")
+        guard()
+        service.approved = None
+        if name == "simulate_location":
+            params = ("clear",) if value == "clear" else ("set", value)
+            simctl("location", target, *params)
+        else:
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(suffix=".apns", mode="w") as payload:
+                json.dump({"aps": {"alert": value}}, payload)
+                payload.flush()
+                simctl("push", target, package, payload.name)
+        return dict(simulator=target, submitted=True)
     if name == "launch_link":
         url = args["url"]
         if (
@@ -190,7 +214,6 @@ def perform(service, stream, name, args, guard, root):
     elif name in ("start_app", "stop_app"):
         cmd = ["launch" if name == "start_app" else "terminate", target, package]
     elif name in ("install_app", "uninstall_app"):
-
         approval = service.approved
         if (
             not approval
@@ -253,5 +276,24 @@ def finalize_video(proc, file):
         return dict(stopped=True, file=str(file), bytes=0, reason="Video finalization timed out")
     size = file.stat().st_size if file.exists() else 0
     if not size or proc.returncode:
-        return dict(stopped=True, file=str(file), bytes=0, reason=errors.decode(errors="replace")[-300:])
+        return dict(
+            stopped=True, file=str(file), bytes=0, reason=errors.decode(errors="replace")[-300:]
+        )
     return dict(stopped=True, file=str(file), bytes=size)
+
+
+def scenario(name, value):
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > 160
+        or not value.isprintable()
+    ):
+        raise ValueError("Invalid scenario value")
+    if name == "simulate_location" and value != "clear":
+        if not re.fullmatch(r"-?[0-9]{1,3}(?:\.[0-9]+)?,-?[0-9]{1,3}(?:\.[0-9]+)?", value):
+            raise ValueError("Expected lat,lon or clear")
+        lat, lon = map(float, value.split(","))
+        if abs(lat) > 90 or abs(lon) > 180:
+            raise ValueError("Location outside valid range")
+    return value
