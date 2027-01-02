@@ -120,6 +120,12 @@ def cli():
     shot = sub.add_parser("screenshot")
     shot.add_argument("--mode", choices=["preview", "detail", "png"], default="png")
     shot.add_argument("-o", "--output", type=Path)
+    sub.add_parser("speed-status")
+    for command in ("speed-stop", "speed-release", "speed-set"):
+        speed = sub.add_parser(command)
+        speed.add_argument("run_id")
+    for key in ("down-kbps", "up-kbps", "delay-ms", "seconds"):
+        speed.add_argument("--" + key, type=int, required=True)
     record = sub.add_parser("case-record-start")
     record.add_argument("package")
     record.add_argument("--semantic", action="store_true")

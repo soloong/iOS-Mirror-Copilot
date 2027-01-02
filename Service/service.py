@@ -83,6 +83,8 @@ class Service:
         self.video_lock = threading.Lock()
         self.stream = None
         self.matrix_approval = None
+        from speed_proxy import Speed
+        self.speed = Speed(18890)
         self.epoch = 0
         self.manual = False
         self.expiry = 0
@@ -220,6 +222,13 @@ class Service:
             self.authorized(self.stream, epoch)
             self.simulator = target
             return dict(simulator=target)
+        if action == "speed_start":
+            stream, epoch = self.stream, self.epoch
+            self.authorized(stream, epoch)
+            def valid():
+                return (self.epoch == epoch and self.stream is stream and not stream.closed
+                        and not self.closing and self.expiry > monotonic())
+            return self.speed.start(req["ip"], req["peer"], req, valid)
         if action == "approve_matrix":
             self.authorized(self.stream, self.epoch)
             if not self.simulator:
@@ -427,6 +436,8 @@ class Service:
             guard()
             return result
         self.authorized(stream, epoch)
+        if name in ("speed_set", "speed_status", "speed_release", "speed_stop"):
+            return self.speed.call(name, args)
         if name == "runtime":
             snapshot = runtime(stream, args["package"])
             self.authorized(stream, epoch)

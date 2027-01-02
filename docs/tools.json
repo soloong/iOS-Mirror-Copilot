@@ -146,6 +146,105 @@
       }
     },
     {
+      "name": "mirror_speed_status",
+      "description": "Automation only. Get desktop proxy status and run_id.",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_speed_set",
+      "description": "Change authorized proxy rates in kbps (0 unlimited), new connection delay 0–5000 ms, duration 5–900 s.",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "down_kbps": {
+            "type": "integer"
+          },
+          "up_kbps": {
+            "type": "integer"
+          },
+          "delay_ms": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "down_kbps",
+          "up_kbps",
+          "delay_ms",
+          "seconds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_speed_release",
+      "description": "Remove shaping, keep forwarding until the grant expires.",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mirror_speed_stop",
+      "description": "Stop after restoring the client proxy.",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "mirror_screenshot",
       "description": "Current mirrored frame",
       "annotations": {

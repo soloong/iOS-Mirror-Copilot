@@ -122,7 +122,10 @@ extension Desktop {
     group(
       performance,
       [
-        heading("性能", profileNote),
+        heading("网速 · 代理限速"),
+        row(shortcut("授权并启动", "speed_start"),shortcut("调整", "speed_set"),shortcut("状态", "speed_status")),
+        row(shortcut("解除限速", "speed_release"),shortcut("停止代理", "speed_stop")),
+        line(), heading("性能", profileNote),
         row(
           shortcut("进程采样", "runtime"), shortcut("采样 15 秒", "profile"), shortcut("追踪 5 秒", "trace")),
         row(shortcut("Case Lab · JSON", "case_lab"), shortcut("Maestro", "maestro")),

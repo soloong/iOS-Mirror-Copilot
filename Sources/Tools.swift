@@ -190,6 +190,8 @@ extension Desktop {
     switch key {
     case "openImage": openImage()
     case "send": sendText()
+    case "speed_start", "speed_set", "speed_status", "speed_release", "speed_stop":
+      speedAction(key)
     case "approve_matrix":
       if confirm(title, "允许 60 秒内一次双轮回放。浅色标准字号、深色大字号，结束后恢复。") {
         bridge.send(["cmd":"approve_matrix"]) { [self] r in show(r) }
@@ -393,6 +395,62 @@ extension Desktop {
       if key.hasSuffix("_app") { args["confirm"] = true }
       call(key, args)
     default: call(key)
+    }
+  }
+}
+
+extension Desktop {
+  func speedAction(_ key: String) {
+    if key == "speed_start" { speedSettings(nil); return }
+    bridge.send(["cmd": "call", "name": "speed_status", "args": JSON()]) { [self] result in
+      guard key != "speed_status", let id = result["run_id"] as? String else {
+        show(result)
+        return
+      }
+      if key == "speed_set" { speedSettings(result); return }
+      if key == "speed_stop" && !confirm("停止代理", "请先恢复设备原有代理设置，停止会断开连接。") { return }
+      call(key, ["run_id": id])
+    }
+  }
+
+  func speedSettings(_ current: JSON?) {
+    let panel = NSAlert()
+    panel.messageText = current == nil ? "授权并启动限速代理" : "调整网速"
+    panel.informativeText = "仅限可信网络，授权当前自动测试窗口和完整 MCP / CLI，最长 15 分钟。HTTP / HTTPS 18890，SOCKS5 TCP 18891。0 kbps 不限速。退出前先恢复设备代理。"
+    var rows = [("down_kbps","下载 kbps","1024"),("up_kbps","上传 kbps","256"),
+                ("delay_ms","连接延迟 ms","0"),("seconds","限速秒数","120")]
+    if current == nil {
+      rows.insert(contentsOf:[("ip","电脑 IPv4","127.0.0.1"),("peer","设备 IPv4","127.0.0.1")],at:0)
+    }
+    var inputs = [String:NSTextField]()
+    let view = NSView(frame:NSRect(x:0,y:0,width:340,height:rows.count*34))
+    for (i,row) in rows.enumerated() {
+      let y = (rows.count-i-1)*34
+      let label = NSTextField(labelWithString:row.1)
+      label.frame = NSRect(x:0,y:y,width:135,height:24)
+      let input = NSTextField(string:(current?[row.0] as? NSNumber)?.stringValue ?? row.2)
+      input.frame = NSRect(x:138,y:y,width:200,height:26)
+      inputs[row.0]=input
+      view.addSubview(label)
+      view.addSubview(input)
+    }
+    panel.accessoryView=view
+    panel.addButton(withTitle:tr("继续"))
+    panel.addButton(withTitle:tr("取消"))
+    guard panel.runModal() == .alertFirstButtonReturn else { return }
+    var args = JSON()
+    for (key,input) in inputs {
+      let value=input.stringValue.trimmingCharacters(in:.whitespaces)
+      if key=="ip" || key=="peer" { args[key]=value }
+      else if let number=Int(value) { args[key]=number }
+      else { show(["error":"请输入整数"]); return }
+    }
+    if let id=current?["run_id"] {
+      args["run_id"]=id
+      call("speed_set",args)
+    } else {
+      args["cmd"]="speed_start"
+      bridge.send(args) { [self] result in show(result) }
     }
   }
 }

@@ -38,6 +38,11 @@ for name, desc in {
     "inspect": "Read OCR and stream status",
 }.items():
     tool(name, desc)
+tool("speed_status", "Automation only. Get desktop proxy status and run_id.", "", True)
+tool("speed_set", "Change authorized proxy rates in kbps (0 unlimited), new connection delay 0–5000 ms, duration 5–900 s.",
+     "run_id down_kbps up_kbps delay_ms seconds", True, run_id=STRING, down_kbps=NUMBER, up_kbps=NUMBER, delay_ms=NUMBER, seconds=NUMBER)
+tool("speed_release", "Remove shaping, keep forwarding until the grant expires.", "run_id", True, run_id=STRING)
+tool("speed_stop", "Stop after restoring the client proxy.", "run_id", True, run_id=STRING)
 tool("screenshot", "Current mirrored frame", mode=STRING)
 tool("ui_state", "Read iOS accessibility elements", contains=STRING)
 tool("find_text", "Find text in current frame", "text", text=STRING, exact=FLAG)

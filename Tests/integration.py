@@ -111,7 +111,7 @@ def check():
     assert not sent
     tools = mcp("tools/list", {})["tools"]
     lite = mcp("tools/list", {}, True)["tools"]
-    assert len(tools) == 48 and len(lite) == 22
+    assert len(tools) == 52 and len(lite) == 22
     with subprocess.Popen(
         [
             str(resources / "python/bin/python3"),
@@ -207,7 +207,7 @@ def check():
     assert count == len(sent)
     admin("disconnect")
     assert not session
-    print("PASS: 48 Full / 22 Lite, streaming, OCR, MCP/CLI, gestures, plan, assertions, revoke")
+    print("PASS: 52 Full / 22 Lite, streaming, OCR, MCP/CLI, gestures, plan, assertions, revoke")
 
 
 with (
