@@ -161,7 +161,9 @@ def run():
         history["frames"] and history["actions"] and history["bytes"] <= 16777216,
         "History and trajectory",
     )
-    older = mcp("timeline", dict(capture_id=history["frames"][0]["capture_id"], ocr=True))
+    # The oldest capture can expire while the next MCP process starts.
+    capture_id = history["frames"][-1]["capture_id"]
+    older = mcp("timeline", dict(capture_id=capture_id, ocr=True))
     check(any("Mirror" in row["text"] for row in older["lines"]), "Historical OCR")
     desktop("history", enabled=False)
     check(not mcp("timeline", {})["frames"], "History erased")
