@@ -36,6 +36,7 @@ class SpeedTests(unittest.TestCase):
             allowed = False
             proxy.thread.join(2)
         self.assertFalse(proxy.thread.is_alive())
+        self.assertFalse(proxy.valid())
 
     def test_limits(self):
         for key, value in [('up_kbps',False),('down_kbps',-1),('seconds',0),('delay_ms',5001)]:

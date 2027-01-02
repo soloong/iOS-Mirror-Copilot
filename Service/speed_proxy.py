@@ -113,14 +113,15 @@ async def pump(reader, writer, rate, left=None):
 
 
 class Proxy:
-    def __init__(self, peer, down, up, delay):
+    def __init__(self, peer, down, up, delay, allowed=lambda: True):
+        self.allowed = allowed
         self.peer = peer
         self.down, self.up = Rate(down), Rate(up)
         self.delay = delay / 1000
         self.active = self.accepted = 0
 
     async def serve(self, reader, writer, is_socks):
-        if writer.get_extra_info('peername')[0] != self.peer or self.active >= 64:
+        if not self.allowed() or writer.get_extra_info('peername')[0] != self.peer or self.active >= 64:
             writer.close()
             return
         self.active += 1
@@ -132,7 +133,11 @@ class Proxy:
             host, port, head, length = await aio.wait_for(request, 10)
             parsed = True
             await aio.sleep(self.delay)
+            if not self.allowed():
+                return
             incoming, upstream = await aio.wait_for(connect(host, port), 12)
+            if not self.allowed():
+                return
             self.accepted += 1
             if head:
                 await self.up.forward(head, upstream)
@@ -207,7 +212,7 @@ class Speed:
             self.error = None
             self.thread = threading.Thread(target=self.worker,args=(ip,peer,values),daemon=True)
             self.thread.start()
-            if not self.ready.wait(4) or self.error or not valid():
+            if not self.ready.wait(4) or self.error or not self.live():
                 self.done.set()
                 raise ValueError(self.error or 'Proxy unavailable')
             return self.info()
@@ -219,6 +224,8 @@ class Speed:
             self.error = str(exc)
         finally:
             self.done.set()
+            # Release the validation closure holding the old device and its frame buffers.
+            self.valid = lambda: False
             self.ready.set()
 
     def live(self):
@@ -226,7 +233,7 @@ class Speed:
 
     async def serve(self,ip,peer,values):
         self.loop = aio.get_running_loop()
-        self.proxy = Proxy(peer,0,0,0)
+        self.proxy = Proxy(peer, 0, 0, 0, self.live)
         self.configure(values)
         # This thread owns its loop. Close both listeners first, then asyncio.run
         # cancels the active streams instead of awaiting idle clients on shutdown.

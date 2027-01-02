@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mirror Copilot for iOS
+Comment=Open the device mirror
+Icon=smartphone
+Exec=sh -c "cd \\"\\$(dirname -- \\"\\${GIO_LAUNCHED_DESKTOP_FILE:-$*}\\")\\" && exec sh ./Start.sh" sh %k
+Terminal=false
+Categories=Development;Utility;

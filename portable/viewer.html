@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirror Copilot for iOS · WDA</title>
+<style>
+*{box-sizing:border-box}body{background:#0d121a;color:#edf3ff;font:15px/1.5 system-ui;margin:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100dvh}
+main{position:relative;display:grid;place-items:center;min-height:0;padding:16px;overflow:hidden}
+aside{background:#182130;padding:24px;overflow:auto;border-left:1px solid #2b394f}
+h1{font-size:21px;margin:0}h2{font-size:16px;margin:24px 0 10px}small,p{color:#afc0d7}label{display:block;color:#cbdaef;font-size:13px}
+input,button{display:block;border-radius:9px;padding:10px;font:inherit;color:inherit;background:#101927;border:1px solid #40516b;width:100%;margin:6px 0 12px}
+button{cursor:pointer;background:#263651;font-weight:600}button.primary{background:#2c60c4}button:disabled{opacity:.45;cursor:default}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px}section>*{min-width:0}
+img{max-height:calc(100dvh - 32px);max-width:100%;touch-action:none;user-select:none;border-radius:12px;box-shadow:0 0 0 1px #384560}
+output{display:block;color:#89e3cc;padding:10px 0;overflow-wrap:anywhere}hr{border:0;border-top:1px solid #354157}
+@media(max-width:640px){body{grid-template-columns:1fr;grid-template-rows:56dvh auto}img{max-height:52dvh}aside{padding:14px}}
+</style>
+<main><p id="empty">Connect to display your iPhone screen</p><img hidden id="screen" alt="Live iOS display" draggable="false"></main>
+<aside>
+<h1>Mirror Copilot <small>iOS</small></h1><output id="status" role="status">Disconnected</output><hr>
+<h2>WebDriverAgent</h2>
+<label>IPv4 address<input id="host" value="127.0.0.1" spellcheck="false"></label>
+<section><label>WDA port<input type="number" id="port" value="8100"></label><label>MJPEG port<input type="number" id="video" value="9100"></label></section>
+<button id="connect" class="primary">Connect</button>
+<small>Use local port forwarding or a trusted private network. WDA uses unencrypted HTTP.</small>
+<h2>Control</h2>
+<button id="mode" disabled>Enable manual control</button>
+<p id="hint">Watch mode only. No gestures are sent.</p>
+<button id="save" disabled>Save screenshot</button>
+</aside>
+<script>
+const el=id=>document.getElementById(id), screenImage=el('screen'), statusText=el('status');
+const token=location.hash.slice(1);
+let key='',manual=false,busy=false,frame=null,touch=null,url='',sequence=0;
+async function api(action,params={}){
+  const res=await fetch('/'+action,{method:'POST',headers:{'X-Viewer':token,'Content-Type':'application/json'},body:JSON.stringify({key,...params})});
+  if(!res.ok)throw Error((await res.json()).error||'Request failed');
+  if(action==='frame')return res.status===204?null:res.blob();
+  return res.json();
+}
+function render(){
+  el('connect').textContent=key?'Disconnect':'Connect';
+  el('mode').textContent=manual?'Return to watch mode':'Enable manual control';
+  el('hint').textContent=manual?'Click or drag on the screen.':'Watch mode only. No gestures are sent.';
+  for(const id of ['host','port','video'])el(id).disabled=!!key||busy;
+  el('connect').disabled=busy;
+  el('mode').disabled=!key||busy||!frame;
+  el('save').disabled=!frame;
+  screenImage.hidden=!frame;
+  el('empty').hidden=!!frame;
+  screenImage.style.cursor=manual?'crosshair':'default';
+}
+function clearView(){
+  sequence++;key='';manual=false;touch=null;frame=null;
+  URL.revokeObjectURL(url);url='';screenImage.removeAttribute('src');render();
+}
+async function refresh(id){
+  try{
+    const blob=await api('frame');
+    if(id!==sequence)return;
+    if(blob){
+      const old=url;
+      url=URL.createObjectURL(blob); screenImage.src=url;
+      URL.revokeObjectURL(old);
+      if(!frame){statusText.textContent='Connected · Watch';frame=blob;render()}
+      frame=blob;
+    }
+    setTimeout(()=>refresh(id),blob?45:50);
+  }catch(e){
+    if(id!==sequence)return;
+    const ending=api('disconnect').catch(()=>{});
+    clearView();statusText.textContent=e.message;await ending;
+  }
+}
+async function perform(fn){
+  if(busy)return;
+  busy=true;render();
+  try{await fn()}catch(e){statusText.textContent=e.message}
+  finally{busy=false;render()}
+}
+el('connect').onclick=()=>perform(async()=>{
+  if(key){await api('disconnect');clearView();statusText.textContent='Disconnected';return}
+  statusText.textContent='Connecting…';
+  key=(await api('connect',{host:el('host').value.trim(),port:+el('port').value,video:+el('video').value})).key;
+  refresh(++sequence);
+});
+el('mode').onclick=()=>perform(async()=>{
+  await api(manual?'watch':'manual');manual=!!key&&!manual;
+  statusText.textContent=manual?'Connected · Manual':'Connected · Watch';
+});
+function point(e){
+  const r=screenImage.getBoundingClientRect(),width=screenImage.naturalWidth,height=screenImage.naturalHeight;
+  const scale=(v,n)=>Math.max(0,Math.min(n-1,Math.floor(v*n)));
+  return {width,height,x:scale((e.clientX-r.left)/r.width,width),y:scale((e.clientY-r.top)/r.height,height)};
+}
+screenImage.onpointerdown=e=>{
+  if(manual&&!busy&&e.button===0&&e.isPrimary){
+    screenImage.setPointerCapture(e.pointerId);touch={start:point(e),time:performance.now()};
+  }
+};
+screenImage.onpointercancel=()=>touch=null;
+screenImage.onpointerup=e=>{
+  if(!touch||!manual||busy||!e.isPrimary)return;
+  const {start,time}=touch,end=point(e);touch=null;
+  if(start.width!==end.width||start.height!==end.height)return;
+  const swipe=Math.hypot(end.x-start.x,end.y-start.y)>8;
+  perform(()=>api(swipe?'swipe':'tap',swipe?{...start,end_x:end.x,end_y:end.y,duration_ms:Math.min(3000,Math.max(100,Math.round(performance.now()-time)))}:start));
+};
+el('save').onclick=()=>{
+  const link=document.createElement('a');link.href=url;link.download='mirror-'+Date.now()+(frame.type==='image/png'?'.png':'.jpg');link.click()
+};
+window.addEventListener('pagehide',()=>{
+  if(key)fetch('/disconnect',{method:'POST',keepalive:true,headers:{'X-Viewer':token},body:JSON.stringify({key})}).catch(()=>{});
+});
+render();
+</script>
+</html>

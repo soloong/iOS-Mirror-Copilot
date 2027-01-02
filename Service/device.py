@@ -74,8 +74,11 @@ class Driver:
         self.original_fps = None
         self.requested_fps = 10
 
+    def connection(self, video=False):
+        return Connection(self.usb, 9100 if video else 8100)
+
     def request(self, path, body=None, method=None):
-        link = Connection(self.usb)
+        link = self.connection()
         # XCTest may initialize accessibility and the keyboard on the first session.
         # Never retry a POST after a timeout, especially a gesture.
         if path == "/session":
@@ -156,7 +159,7 @@ class Driver:
             )
 
     def frames(self):
-        link = Connection(self.usb, 9100)
+        link = self.connection(video=True)
         try:
             link.request("GET", "/")
             stream = link.getresponse()

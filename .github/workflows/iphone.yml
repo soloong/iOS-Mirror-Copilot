@@ -46,3 +46,19 @@ jobs:
           python3 Tests/smoke.py
           python3 Tests/integration.py
           "build/Mirror Copilot for iOS.app/Contents/Resources/python/bin/python3" -B Tests/prepare.py
+
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Verify double-click and legacy launchers
+        run: python -B portable/check_launch.py
+      - name: Check portable WDA isolation
+        run: python -B Tests/test_portable.py

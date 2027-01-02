@@ -1,5 +1,7 @@
 # Mirror Copilot for iOS
 
+[Windows and Linux viewer](portable/README.md) · Connect to an existing WDA for live viewing, screenshots, taps and swipes. The simulator runs on a Mac.
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/soloong-ios-mirror-copilot-wkjscv?v=6b376848a7713ee2f434784fc20f93d9c2a34d48020e992e8f2832ee)](https://m8ven.ai/mcp/soloong-ios-mirror-copilot-wkjscv?s=readme) · [Lite MCP JSON](mcpb/catalog.json) · [Full MCP JSON](docs/tools.json)
 
 [![iPhone regression](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml/badge.svg?branch=main)](https://github.com/soloong/iOS-Mirror-Copilot/actions/workflows/iphone.yml)
